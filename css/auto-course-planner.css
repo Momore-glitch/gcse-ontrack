@@ -1,0 +1,58 @@
+/* GCSE ONTRACK — automatic course planner pilot */
+.gco-auto-course-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 14px 20px;
+  align-items: center;
+  margin: 0 0 22px;
+  padding: 18px 20px;
+  border: 1px solid rgba(171, 132, 44, .24);
+  border-radius: 16px;
+  background: linear-gradient(135deg, #fffdf8 0%, #f7f1e2 100%);
+}
+.gco-auto-course-copy h2 { margin: 5px 0 7px; font-size: 1.18rem; }
+.gco-auto-course-copy p { margin: 5px 0; max-width: 68ch; }
+.gco-auto-course-pilot { color: #79622d; font-size: .88rem; font-weight: 650; }
+.gco-auto-course-controls { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.gco-auto-course-controls button.is-selected { outline: 2px solid rgba(171, 132, 44, .35); outline-offset: 2px; }
+.gco-auto-course-status {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255,255,255,.78);
+  color: #514a3c;
+  font-size: .92rem;
+}
+.gco-auto-course-panel.is-enabled .gco-auto-course-status { border-left: 4px solid #b58a2d; }
+.gco-auto-topic-summary {
+  display: grid;
+  gap: 5px;
+  margin: 10px 0 14px;
+  padding: 12px 13px;
+  border-radius: 11px;
+  background: #f7f2e6;
+  border: 1px solid rgba(171,132,44,.18);
+}
+.gco-auto-topic-summary strong { color: #6f5520; }
+.gco-auto-topic-summary span { font-size: .9rem; color: #5f5a50; }
+.gco-auto-topic-summary a, .gco-auto-course-reference a { color: #785b1d; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
+.gco-auto-course-reference { margin: 8px 0 12px; font-size: .84rem; }
+.gco-auto-message { font-weight: 650; }
+@media (max-width: 700px) {
+  .gco-auto-course-panel { grid-template-columns: 1fr; padding: 15px; }
+  .gco-auto-course-controls { justify-content: flex-start; }
+  .gco-auto-course-controls .btn { flex: 1 1 145px; }
+}
+
+.gco-auto-course-task {
+  margin: 7px 0 5px;
+  padding: 9px 11px;
+  border-left: 3px solid rgba(171,132,44,.58);
+  border-radius: 0 8px 8px 0;
+  background: #faf7ef;
+  color: #514b40;
+  font-size: .86rem;
+  line-height: 1.45;
+}
+.gco-auto-course-task strong { color: #6f5520; }
