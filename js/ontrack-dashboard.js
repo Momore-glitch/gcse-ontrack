@@ -152,6 +152,164 @@
     }
   }
 
+  function escapeText(value) {
+    return String(value == null ? "" : value).replace(/[&<>"']/g, character => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[character]));
+  }
+
+  function nextOccurrences(sessions, now = new Date()) {
+    const todayISO = localISODate(now);
+    const nowMinutes = now.getHours() * 60 + now.getMinutes();
+    return (Array.isArray(sessions) ? sessions : []).filter(session => session && session.kind !== "break" && session.status !== "completed")
+      .map(session => {
+        const start = Math.max(0, Math.min(1439, Number(session.startMinutes) || 0));
+        let date;
+        if (session.date) {
+          const parsed = dateDayIndex(session.date);
+          if (parsed < 0) return null;
+          date = new Date(`${session.date}T12:00:00`);
+        } else {
+          const weekday = dayIds.indexOf(session.day);
+          if (weekday < 0) return null;
+          let offset = (weekday - now.getDay() + 7) % 7;
+          if (session.status === "missed") {
+            // A weekly missed session refers to its most recent occurrence,
+            // not the next time that weekday arrives.
+            if (offset > 0) offset -= 7;
+          } else if (offset === 0 && start < nowMinutes) {
+            offset = 7;
+          }
+          date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset, 12);
+        }
+        const dateISO = localISODate(date);
+        const offset = Math.round((new Date(`${dateISO}T12:00:00`).getTime() - new Date(`${todayISO}T12:00:00`).getTime()) / 86400000);
+        const dueMinutes = offset * 1440 + start - nowMinutes;
+        const status = session.status === "missed" ? "missed" : (session.date && dueMinutes < 0 ? "overdue" : "planned");
+        return { session, date, dateISO, dayOffset: offset, start, dueMinutes, status };
+      })
+      .filter(Boolean)
+      .sort((a, b) => {
+        const priority = { missed: 0, overdue: 1, planned: 2 };
+        return priority[a.status] - priority[b.status] || a.dueMinutes - b.dueMinutes || a.start - b.start;
+      });
+  }
+
+  function renderHomeUpcoming() {
+    const host = document.getElementById("gcoHomeDashboard");
+    if (!host || document.getElementById("gcoHomeUpcoming")) return;
+    const state = readState();
+    const items = nextOccurrences(state.sessions, new Date()).slice(0, 5);
+    const todayISO = localISODate(new Date());
+    const section = document.createElement("section");
+    section.id = "gcoHomeUpcoming";
+    section.className = "gco-home-section gco-upcoming-section";
+    const heading = document.createElement("div");
+    heading.className = "gco-section-head";
+    const intro = document.createElement("div");
+    const kicker = document.createElement("span"); kicker.className = "gco-kicker"; kicker.textContent = "YOUR NEXT ACTIONS";
+    const title = document.createElement("h2"); title.textContent = "Today and coming up";
+    const description = document.createElement("p"); description.textContent = "A short, practical view of what you have planned next.";
+    intro.append(kicker, title, description);
+    const open = document.createElement("a"); open.href = "timetable.html"; open.textContent = "Open calendar →";
+    heading.append(intro, open);
+    section.appendChild(heading);
+    const list = document.createElement("div"); list.className = "gco-upcoming-list";
+    if (!items.length) {
+      const empty = document.createElement("div"); empty.className = "gco-upcoming-empty";
+      const strong = document.createElement("strong"); strong.textContent = "Nothing scheduled next";
+      const copy = document.createElement("p"); copy.textContent = "Choose one topic, then give it a date and a realistic amount of time.";
+      const action = document.createElement("a"); action.className = "btn"; action.href = "plan.html"; action.textContent = "Plan a study session →";
+      empty.append(strong, copy, action); list.appendChild(empty);
+    } else {
+      items.forEach(item => {
+        const card = document.createElement("article");
+        card.className = `gco-upcoming-card status-${item.status}`;
+        const dateBlock = document.createElement("div"); dateBlock.className = "gco-upcoming-date";
+        const date = document.createElement("strong");
+        date.textContent = item.dateISO === todayISO ? "Today" : item.date.toLocaleDateString("en-GB", { weekday: "short" });
+        const monthDay = document.createElement("span"); monthDay.textContent = item.date.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+        dateBlock.append(date, monthDay);
+        const body = document.createElement("div"); body.className = "gco-upcoming-body";
+        const name = document.createElement("strong"); name.textContent = `${item.session.subject ? item.session.subject + " · " : ""}${item.session.topic || item.session.title || "Study session"}`;
+        const when = document.createElement("span"); when.textContent = `${pad(Math.floor(item.start / 60))}:${pad(item.start % 60)} · ${duration(item.session)} minutes`;
+        body.append(name, when);
+        const status = document.createElement("span"); status.className = "gco-upcoming-status";
+        status.textContent = item.status === "missed" ? "Missed" : item.status === "overdue" ? "Overdue" : "Planned";
+        const link = document.createElement("a"); link.className = "gco-upcoming-open"; link.href = "timetable.html"; link.textContent = "Open →";
+        card.append(dateBlock, body, status, link); list.appendChild(card);
+      });
+    }
+    section.appendChild(list);
+
+    const evidenceStore = read("gcoLearningEvidence_v1") || {};
+    const evidenceRows = Array.isArray(evidenceStore.records) ? evidenceStore.records : [];
+    const latestEvidence = new Map();
+    evidenceRows.forEach(record => {
+      if (!record || !record.subject || !record.topic) return;
+      const key = `${String(record.subject).toLowerCase()}\u0000${String(record.topic).toLowerCase()}`;
+      const prior = latestEvidence.get(key);
+      if (!prior || String(record.createdAt || "").localeCompare(String(prior.createdAt || "")) >= 0) latestEvidence.set(key, record);
+    });
+    const attention = [...latestEvidence.values()]
+      .filter(record => record.outcome === "practice" || record.outcome === "fundamentals" || (record.nextReview && record.nextReview <= todayISO))
+      .sort((a, b) => String(a.nextReview || "9999-99-99").localeCompare(String(b.nextReview || "9999-99-99")))
+      .slice(0, 3);
+    const reviewPanel = document.createElement("div");
+    reviewPanel.className = "gco-home-review-panel";
+    const reviewTitle = document.createElement("strong"); reviewTitle.textContent = "Topics to revisit";
+    const reviewCopy = document.createElement("p");
+    reviewCopy.textContent = attention.length ? "Use your latest practice results to decide what deserves another session." : (evidenceRows.length ? "Your recorded topics are currently secure. Keep checking them with retrieval practice." : "After a session, record what your practice showed you. ONTRACK will surface topics that need another look.");
+    reviewPanel.append(reviewTitle, reviewCopy);
+    if (attention.length) {
+      const reviewList = document.createElement("div"); reviewList.className = "gco-home-review-list";
+      attention.forEach(record => {
+        const link = document.createElement("a");
+        link.href = `progress.html?subject=${encodeURIComponent(record.subject)}&topic=${encodeURIComponent(record.topic)}`;
+        link.textContent = `${record.subject} · ${record.topic}`;
+        const tag = document.createElement("span");
+        tag.textContent = record.outcome === "fundamentals" ? "Revisit basics" : record.outcome === "practice" ? "More practice" : "Review due";
+        link.appendChild(tag); reviewList.appendChild(link);
+      });
+      reviewPanel.appendChild(reviewList);
+    }
+    section.appendChild(reviewPanel);
+    const metrics = host.querySelector(".gco-home-metrics");
+    if (metrics && metrics.parentNode) metrics.insertAdjacentElement("afterend", section);
+    else host.appendChild(section);
+  }
+
+  function updateHomeNavigationCopy() {
+    const descriptions = {
+      "plan.html": "Choose a subject, topic, date, start time and duration. Conflicts are checked before anything is saved.",
+      "timetable.html": "See sessions on a calendar, then edit their date, start time or duration.",
+      "progress.html": "Record what you understand, what needs practice and what to revisit next."
+    };
+    Object.entries(descriptions).forEach(([href, text]) => {
+      const card = document.querySelector(`.gco-shortcut[href="${href}"]`);
+      const spans = card ? card.querySelectorAll("span") : [];
+      if (spans.length) spans[spans.length - 1].textContent = text;
+    });
+  }
+
+  function ensureLearningEvidenceModule() {
+    if (!document.getElementById("quickActions") || document.getElementById("gcoLearningEvidenceLoader")) return;
+    const script = document.createElement("script");
+    script.id = "gcoLearningEvidenceLoader";
+    script.src = "js/ontrack-learning-evidence.js";
+    script.async = true;
+    document.body.appendChild(script);
+  }
+
+  function ensureExperienceStyles() {
+    if (document.querySelector('link[data-gco-experience="true"]')) return;
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = "css/ontrack-experience.css";
+    link.dataset.gcoExperience = "true";
+    document.head.appendChild(link);
+  }
+
   function renderProgressOverview() {
     const marker = document.getElementById("quickActions"); if (!marker || document.getElementById("gcoScheduleProgress")) return;
     const d = readState(), all = d.sessions.filter(s => s && s.kind !== "break"), planned = all.filter(s => s.status === "planned"), completed = all.filter(s => s.status === "completed"), missed = all.filter(s => s.status === "missed");
@@ -162,7 +320,14 @@
   }
 
   if (typeof window !== "undefined" && window.__GCO_HOME_TEST_MODE__ === true) {
-    window.GCOHomeDashboardTest = Object.freeze({ pickNextSession, formatDue });
+    window.GCOHomeDashboardTest = Object.freeze({ pickNextSession, formatDue, nextOccurrences });
   }
-  document.addEventListener("DOMContentLoaded", () => { renderHome(); renderProgressOverview(); });
+  document.addEventListener("DOMContentLoaded", () => {
+    ensureExperienceStyles();
+    renderHome();
+    renderHomeUpcoming();
+    updateHomeNavigationCopy();
+    renderProgressOverview();
+    ensureLearningEvidenceModule();
+  });
 })();

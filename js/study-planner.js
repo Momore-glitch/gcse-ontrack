@@ -910,6 +910,7 @@
       dateInput = createElement("input");
       dateInput.type = "date";
       dateInput.required = true;
+      dateInput.min = localDateISO();
       dateInput.value = session.date;
       dayLabelNode.appendChild(dateInput);
     } else {
@@ -999,6 +1000,14 @@
         alert("Choose a valid date.");
         return;
       }
+      if (dateInput && nextDate < localDateISO()) {
+        alert("Choose today or a future date when rescheduling this session.");
+        return;
+      }
+      if (dateInput && nextDate === localDateISO() && start < new Date().getHours() * 60 + new Date().getMinutes()) {
+        alert("That start time has already passed today. Choose a later time or another date.");
+        return;
+      }
       if (hasConflict(nextDay, start, duration, session.id, nextDate)) {
         alert("That time overlaps another block on this date. Choose a different time or date.");
         return;
@@ -1073,6 +1082,11 @@
       const old = card.querySelector(".move-session-form");
       if (old) old.remove(); else card.appendChild(createMoveForm(session));
     }));
+    if (session.status === "completed" && session.kind !== "break") {
+      const outcomeLink = createElement("a", "btn secondary small", "Record learning outcome →");
+      outcomeLink.href = `progress.html?subject=${encodeURIComponent(session.subject || "")}&topic=${encodeURIComponent(session.topic || "")}`;
+      actions.appendChild(outcomeLink);
+    }
     actions.appendChild(makeButton("Delete", "btn danger small", () => {
       if (!confirm("Remove this timetable block?")) return;
       model.sessions = model.sessions.filter(item => item.id !== session.id);
@@ -1162,24 +1176,34 @@
     const kind = $("manualKind").value;
     const subject = cleanString($("manualSubject").value, 60);
     const topic = cleanString($("manualTopic").value, 120);
-    const day = $("manualDay").value;
+    const date = cleanString($("manualDate")?.value, 10);
+    const parsedDate = /^\d{4}-\d{2}-\d{2}$/.test(date) ? new Date(`${date}T12:00:00`) : null;
+    const dateIsReal = parsedDate && !Number.isNaN(parsedDate.getTime()) &&
+      parsedDate.getFullYear() === Number(date.slice(0, 4)) &&
+      parsedDate.getMonth() + 1 === Number(date.slice(5, 7)) &&
+      parsedDate.getDate() === Number(date.slice(8, 10));
+    const day = dateIsReal ? ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][parsedDate.getDay()] : "";
     const start = timeToMinutes($("manualTime").value);
     const duration = Number($("manualDuration").value);
     const message = $("manualSessionMessage");
     setNotice(message, "");
 
-    if (!validDay(day) || start === null || ![15, 20, 25, 30, 40, 45, 50, 60, 75, 90].includes(duration) || start + duration > 1440) {
-      return setNotice(message, "Check the day, start time and duration. A block cannot run past midnight.", true);
+    if (!dateIsReal || !validDay(day) || start === null || ![15, 20, 25, 30, 40, 45, 50, 60, 75, 90].includes(duration) || start + duration > 1440) {
+      return setNotice(message, "Choose a valid date, start time and duration. A block cannot run past midnight.", true);
+    }
+    if (date < localDateISO()) return setNotice(message, "Choose today or a future date for a new session.", true);
+    if (date === localDateISO() && start < new Date().getHours() * 60 + new Date().getMinutes()) {
+      return setNotice(message, "That start time has already passed today. Choose a later time or another date.", true);
     }
     if (kind !== "break" && (!subject || !topic)) {
       return setNotice(message, "Choose a subject and enter a topic or activity.", true);
     }
-    if (hasConflict(day, start, duration)) {
-      return setNotice(message, "That time overlaps another block. Choose a different time.", true);
+    if (hasConflict(day, start, duration, "", date)) {
+      return setNotice(message, "That time overlaps another block on this date. Choose a different time.", true);
     }
 
     const session = {
-      id: makeId("manual"), day, startMinutes: start, durationMinutes: duration,
+      id: makeId("manual"), day, date, startMinutes: start, durationMinutes: duration,
       kind, subject: kind === "break" ? "" : subject,
       topic: kind === "break" ? (topic || "Short break") : topic,
       title: kind === "break" ? (topic || "Break / rest") : `${subject} — ${topic}`,

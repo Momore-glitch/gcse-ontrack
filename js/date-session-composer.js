@@ -18,8 +18,12 @@
 
   function isISODate(value) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value || ""))) return false;
-    const d = new Date(`${value}T12:00:00`);
-    return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
+    const [year, month, day] = String(value).split("-").map(Number);
+    const d = new Date(year, month - 1, day);
+    return d.getFullYear() === year && d.getMonth() === month - 1 && d.getDate() === day;
+  }
+  function localISODate(date = new Date()) {
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
   }
   function dateToDay(value) {
     if (!isISODate(value)) return "";
@@ -56,11 +60,11 @@
     if (topic.length < 2) throw new Error("Enter a specific topic or study task (at least 2 characters).");
     if (/[<>\u0000-\u001f]/.test(topic)) throw new Error("Remove unsupported characters from the topic.");
     if (!day) throw new Error("Choose a valid session date.");
-    if (date < now.toISOString().slice(0, 10)) throw new Error("A new session must be scheduled for today or a future date.");
+    if (date < localISODate(now)) throw new Error("A new session must be scheduled for today or a future date.");
     if (startMinutes === null) throw new Error("Choose a valid start time.");
     if (!DURATIONS.includes(duration)) throw new Error("Choose a session duration from the available options.");
     if (startMinutes + duration > 1440) throw new Error("This session runs past midnight. Choose an earlier start time or shorter duration.");
-    if (date === now.toISOString().slice(0, 10)) {
+    if (date === localISODate(now)) {
       const currentMinutes = now.getHours() * 60 + now.getMinutes();
       if (startMinutes < currentMinutes) throw new Error("That start time has already passed today. Choose a later time or another date.");
     }
@@ -77,6 +81,27 @@
       ],
       createdAt: now.toISOString(), completedAt: ""
     };
+  }
+
+  function mergeSubjects(existing, selected) {
+    const byName = new Map((Array.isArray(existing) ? existing : [])
+      .filter(item => item && item.name)
+      .map(item => [String(item.name).toLowerCase(), { ...item }]));
+    (Array.isArray(selected) ? selected : []).forEach(item => {
+      if (!item || !item.name) return;
+      const key = String(item.name).toLowerCase();
+      const previous = byName.get(key) || {};
+      byName.set(key, {
+        ...previous,
+        id: previous.id || `subject_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`,
+        name: item.name,
+        topics: Array.isArray(item.topics) ? item.topics : [],
+        targetGrade: item.targetGrade || "",
+        weeklyMinutes: Number.isFinite(item.weeklyMinutes) && item.weeklyMinutes >= 15 ? item.weeklyMinutes : null,
+        examBoard: item.examBoard || ""
+      });
+    });
+    return [...byName.values()];
   }
 
   function install(root) {
@@ -232,17 +257,7 @@
       return local.toISOString().slice(0, 10);
     }
     function syncLegacySubjectData(model, items) {
-      const current = Array.isArray(model.subjects) ? model.subjects : [];
-      const byName = new Map(current.map(item => [item.name, item]));
-      model.subjects = items.map(item => ({
-        ...(byName.get(item.name) || {}),
-        id: (byName.get(item.name) && byName.get(item.name).id) || `subject_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`,
-        name: item.name,
-        topics: item.topics,
-        targetGrade: item.targetGrade || "",
-        weeklyMinutes: Number.isFinite(item.weeklyMinutes) && item.weeklyMinutes >= 15 ? item.weeklyMinutes : null,
-        examBoard: item.examBoard || ""
-      }));
+      model.subjects = mergeSubjects(model.subjects, items);
     }
     function addSession() {
       messageText("");
@@ -326,5 +341,5 @@
     if (dateInput.value && dateInput.value < asLocalDate()) dateInput.value = asLocalDate();
   }
 
-  return Object.freeze({ isISODate, dateToDay, timeToMinutes, sessionConflicts, parseTopics, createSession, install });
+  return Object.freeze({ isISODate, dateToDay, timeToMinutes, sessionConflicts, parseTopics, createSession, mergeSubjects, install });
 });
