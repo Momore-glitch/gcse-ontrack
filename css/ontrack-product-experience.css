@@ -1,0 +1,75 @@
+/* GCSE ONTRACK — whole-site usability and responsive experience refinements. */
+:root {
+  --gco-ink: #202329;
+  --gco-muted: #696a6c;
+  --gco-paper: #f6f5f1;
+  --gco-card: #fffefa;
+  --gco-line: #e5dfd2;
+  --gco-gold: #c59628;
+  --gco-danger: #a43d37;
+  --gco-success: #28724b;
+}
+body.gco-product-experience { -webkit-font-smoothing: antialiased; }
+.gco-skip-link {
+  position: fixed; z-index: 10000; top: 8px; left: 8px; transform: translateY(-160%);
+  padding: 11px 15px; border-radius: 9px; background: #202329; color: #fff;
+  font-weight: 800; text-decoration: none; box-shadow: 0 5px 18px rgba(0,0,0,.18);
+}
+.gco-skip-link:focus { transform: translateY(0); outline: 3px solid #d8b456; outline-offset: 2px; }
+.gco-product-experience :is(button, a, input, select, textarea):focus-visible { outline: 3px solid rgba(160,119,29,.72); outline-offset: 3px; }
+.gco-product-experience :is(button, a) { touch-action: manipulation; }
+.gco-product-experience .gco-main-nav a[aria-current="page"] { color: #73520f !important; background: #f2e8cf !important; }
+.gco-product-experience :is(.panel, .card) { min-width: 0; }
+.gco-product-experience :is(input, select, textarea) { max-width: 100%; }
+.gco-mobile-dock { display: none; }
+
+/* Availability feedback lives inside the retained weekly-window planner. */
+.gco-availability-health {
+  display: grid; gap: 5px; margin: 12px 0 14px; padding: 12px 14px;
+  border: 1px solid #d8d1c3; border-radius: 11px; background: #fffdf8;
+}
+.gco-availability-health > strong { font-size: .85rem; color: var(--gco-ink); }
+.gco-availability-health p { margin: 0; font-size: .82rem; color: var(--gco-muted); }
+.gco-availability-issues { display: grid; gap: 3px; margin: 2px 0 0; padding-left: 18px; color: var(--gco-success); font-size: .78rem; }
+.gco-availability-health.has-issues { border-color: #d9aaa5; background: #fff7f6; }
+.gco-availability-health.has-issues .gco-availability-issues { color: var(--gco-danger); font-weight: 750; }
+.gco-availability-health.is-ready { border-color: #c8d9cb; background: #f7fbf7; }
+
+/* Evidence can turn directly into a dated planning action. */
+.gco-evidence-plan-review { display: inline-flex; align-items: center; margin: 4px 0 0; text-decoration: none; }
+.gco-evidence-card-actions { display: flex; flex-wrap: wrap; gap: 7px; }
+
+/* Topic-aware resource entry remains editable: these are suggestions, not forced values. */
+.gco-resource-assist-hint { margin: -7px 0 12px; color: var(--gco-muted); font-size: .76rem; line-height: 1.45; }
+
+@media (max-width: 760px) {
+  body.gco-product-experience { padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+  body.gco-product-experience > .container { width: calc(100% - 22px); }
+  body.gco-product-experience .gco-main-nav { margin-bottom: 20px; }
+  body.gco-product-experience .gco-main-nav .gco-nav-primary { scrollbar-width: thin; }
+  body.gco-product-experience :is(.panel, .card) { padding: 16px; }
+  body.gco-product-experience :is(.gco-evidence-fields, .gco-editor-grid, .manual-session-form) { grid-template-columns: minmax(0,1fr); }
+  body.gco-product-experience .gco-mobile-dock {
+    position: fixed; z-index: 9990; left: 0; right: 0; bottom: 0;
+    display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 2px;
+    padding: 7px 8px calc(7px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid #ded7c9; background: rgba(255,254,250,.97);
+    box-shadow: 0 -7px 24px rgba(32,35,41,.08); backdrop-filter: blur(12px);
+  }
+  .gco-mobile-dock-link {
+    display: grid; align-content: center; justify-items: center; gap: 2px;
+    min-width: 0; min-height: 48px; padding: 4px 1px; border-radius: 9px;
+    color: #66645e; text-decoration: none; font-size: .67rem; font-weight: 800;
+  }
+  .gco-mobile-dock-icon { font-size: 1.12rem; line-height: 1.15; }
+  .gco-mobile-dock-link.is-active { color: #71520f; background: #f2e8cf; }
+  .gco-availability-health { padding: 10px 11px; }
+  .gco-evidence-plan-review { min-height: 38px; }
+}
+@media (max-width: 390px) {
+  .gco-mobile-dock-link { font-size: .62rem; }
+  .gco-mobile-dock-icon { font-size: 1rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gco-product-experience *, .gco-product-experience *::before, .gco-product-experience *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
+}
