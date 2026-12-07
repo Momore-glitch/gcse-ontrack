@@ -1,6 +1,7 @@
 /* GCSE ONTRACK — shared, backwards-compatible browser storage.
- * Existing legacy data is copied forward, never deleted or overwritten.
- * A separate recovery snapshot protects student data from accidental code changes.
+ * Legacy data is copied forward without overwriting current records.
+ * A rolling recovery snapshot restores missing records; explicit removeItem
+ * calls remain intentional deletions and are reflected in the next snapshot.
  */
 (() => {
   "use strict";
@@ -9,8 +10,8 @@
   const BACKUP_KEY = "gcoAutoBackup_v1";
   const APP_DATA_KEYS = [
     "gcseOnTrack_vFinal", "revisionPlan", "ontrack_timetable_final",
-    "gcoStudyPlanner_v1", "resources", "progressData", "gcoFreeMistakes_v1",
-    "premiumStudySessions", "premiumErrorBank"
+    "gcoStudyPlanner_v1", "gcoPlannerDraft_v1", "gcoLearningEvidence_v1", "resources", "progressData", "gcoFreeMistakes_v1",
+    "gcoRevisionMission_v1", "gcoPremiumEvidence_v1", "premiumStudySessions", "premiumErrorBank"
   ];
   const MAX_BACKUP_CHARS = 1800000;
   let backupBusy = false;
@@ -47,7 +48,8 @@
         const value = nativeGetItem.call(localStorage, key);
         if (value !== null) data[key] = value;
       });
-      if (!Object.keys(data).length) return;
+      // Persist an empty snapshot too. Otherwise deleting the final protected
+      // key would leave an older snapshot that could resurrect that data later.
       const snapshot = JSON.stringify({ version: 1, savedAt: new Date().toISOString(), data });
       // Keep the last known-good snapshot if it is too large or browser quota is low.
       if (snapshot.length > MAX_BACKUP_CHARS) {
@@ -63,18 +65,63 @@
     }
   }
 
+  function stampSessionStatusChanges(value) {
+    try {
+      const nextModel = JSON.parse(String(value));
+      if (!nextModel || typeof nextModel !== "object" || Array.isArray(nextModel) || !Array.isArray(nextModel.sessions)) return value;
+
+      const priorRaw = nativeGetItem.call(localStorage, "gcoStudyPlanner_v1");
+      if (!priorRaw) return value;
+      const priorModel = JSON.parse(priorRaw);
+      const priorSessions = priorModel && Array.isArray(priorModel.sessions) ? priorModel.sessions : [];
+      const priorById = new Map(priorSessions.filter(item => item && item.id).map(item => [String(item.id), item]));
+      const changedAt = new Date().toISOString();
+      let changed = false;
+
+      const sessions = nextModel.sessions.map(session => {
+        if (!session || typeof session !== "object" || !session.id) return session;
+        const prior = priorById.get(String(session.id));
+        if (!prior) return session;
+
+        if (String(prior.status || "") !== String(session.status || "")) {
+          changed = true;
+          return { ...session, statusChangedAt: changedAt };
+        }
+
+        // Preserve metadata if a caller serialises a partial copy of an existing session.
+        if (!session.statusChangedAt && prior.statusChangedAt) {
+          changed = true;
+          return { ...session, statusChangedAt: prior.statusChangedAt };
+        }
+        return session;
+      });
+
+      return changed ? JSON.stringify({ ...nextModel, sessions }) : value;
+    } catch (error) {
+      console.warn("GCSE ONTRACK: session status timestamp could not be recorded.", error);
+      return value;
+    }
+  }
+
   function installDataProtection() {
     try {
       if (Storage.prototype.__gcoDataProtectionInstalled) return;
       Storage.prototype.setItem = function (key, value) {
-        const result = nativeSetItem.call(this, key, value);
-        if (this === localStorage && APP_DATA_KEYS.includes(String(key)) && !backupBusy) snapshotAppData();
+        const isAppStorage = this === localStorage;
+        const safeKey = String(key);
+        const storedValue = isAppStorage && safeKey === "gcoStudyPlanner_v1"
+          ? stampSessionStatusChanges(value)
+          : value;
+        const result = nativeSetItem.call(this, key, storedValue);
+        if (isAppStorage && APP_DATA_KEYS.includes(safeKey) && !backupBusy) snapshotAppData();
         return result;
       };
       Storage.prototype.removeItem = function (key) {
         const result = nativeRemoveItem.call(this, key);
+        // removeItem is an explicit deletion request. Do not immediately
+        // restore the key from the previous snapshot; instead update the
+        // snapshot so this deliberate deletion survives the next page load.
         if (this === localStorage && APP_DATA_KEYS.includes(String(key)) && !backupBusy) {
-          restoreMissingAppData();
           snapshotAppData();
         }
         return result;

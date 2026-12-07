@@ -12,6 +12,7 @@
     Biology: "#16a34a",
     Chemistry: "#06b6d4",
     Physics: "#f59e0b",
+    "Combined Science": "#0f766e",
     History: "#dc2626",
     Geography: "#059669",
     Business: "#9333ea",

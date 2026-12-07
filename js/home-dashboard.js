@@ -106,7 +106,7 @@
       actionText = "Open progress →";
       href = "progress.html";
       status = "Next useful step";
-      $("dashboardPlanSummary").textContent = `${plan.subjects.length} planned subjects · ${activeResources} saved resources. Detailed score-based diagnosis is available in Premium.`;
+      $("dashboardPlanSummary").textContent = `${plan.subjects.length} planned subjects · ${activeResources} saved resources. Use the Progress page to record topic evidence and identify your next action.`;
     } else if (!activeDays.includes(isoToday()) && !legacyDays.includes(isoToday())) {
       title = "Keep the habit going today.";
       intro = "Choose one manageable task, focus on it, and mark today's goal when you've done the work.";

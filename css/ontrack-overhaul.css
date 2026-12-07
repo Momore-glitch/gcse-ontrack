@@ -3,7 +3,7 @@
 .gco-app .container{width:min(1200px,calc(100% - 32px))}
 .gco-main-nav{display:flex!important;align-items:center;gap:12px;position:relative;z-index:30;padding:12px 0 15px!important;margin:0 0 26px!important;border-bottom:1px solid var(--gco-border)!important;background:transparent!important;flex-wrap:wrap}
 .gco-main-nav:before{display:none!important;content:none!important}
-.gco-brand-link{display:inline-flex;align-items:center;min-height:42px;padding:0 8px 0 48px!important;margin-right:auto!important;background:url("../assets/gcse-ontrack-mark.png") left center/38px 40px no-repeat!important;color:var(--gco-ink)!important;font-weight:950!important;font-size:.78rem!important;letter-spacing:.12em;text-decoration:none!important;white-space:nowrap}
+.gco-brand-link{display:inline-flex;align-items:center;min-height:42px;padding:0 8px 0 56px!important;margin-right:auto!important;background:url("../assets/gcse-ontrack-mark.png") left center/46px 46px no-repeat!important;color:var(--gco-ink)!important;font-weight:950!important;font-size:.84rem!important;letter-spacing:.12em;text-decoration:none!important;white-space:nowrap}
 .gco-nav-primary{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
 .gco-main-nav a,.gco-nav-more summary{display:inline-flex;align-items:center;min-height:38px;padding:8px 11px!important;border-radius:9px;color:#625f58!important;font-size:.86rem;font-weight:760;text-decoration:none!important;white-space:nowrap;cursor:pointer}
 .gco-main-nav a:hover,.gco-main-nav a.active,.gco-main-nav a[aria-current=page],.gco-nav-more[open]>summary{background:#f2e8cf!important;color:#79570f!important}
@@ -34,8 +34,8 @@
 .gco-rw-page-poster{height:100%;min-height:260px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:22px;text-align:center;background:linear-gradient(145deg,#fffdf7,#f1f5f4);color:var(--gco-ink)}.gco-rw-page-poster p{max-width:430px;margin:0;color:var(--gco-muted);font-size:.85rem;line-height:1.6}
 
 
-/* User feedback refinement — stronger existing brand mark, clearer premium copy,
-   and robust single-column subject cards on tablet/mobile browser widths. */
+/* User feedback refinement — stronger existing brand mark and robust single-column
+   subject cards on tablet/mobile browser widths. */
 .gco-main-nav .gco-brand-link {
   min-height: 58px !important;
   padding-left: 68px !important;
@@ -73,4 +73,47 @@
   #premiumCardText {
     font-size: .92rem !important;
   }
+}
+
+/* Whole-site shell: consistent brand/navigation and clearer local-first data guidance. */
+.gco-main-nav :is(a, summary):focus-visible {
+  outline: 3px solid rgba(160, 119, 29, .72);
+  outline-offset: 3px;
+}
+.gco-nav-menu a[aria-current="page"] {
+  background: #f2e8cf !important;
+  color: #79570f !important;
+}
+.gco-home-trust {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px 22px;
+  margin: 18px 0 0;
+  padding: 17px 19px;
+  border: 1px solid var(--gco-border);
+  border-radius: 14px;
+  background: #fffdf7;
+}
+.gco-home-trust h2 { margin: 0 0 5px; font-size: 1rem; }
+.gco-home-trust p { margin: 0; color: #57534a; font-size: .9rem; font-weight: 650; line-height: 1.55; }
+.gco-local-data-note {
+  color: #514d43 !important;
+  font-weight: 700 !important;
+  line-height: 1.55;
+}
+.gco-retired-page {
+  max-width: 760px;
+  margin: 8vh auto;
+  padding: clamp(22px, 4vw, 38px);
+  border: 1px solid var(--gco-border);
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 10px 28px #2620140a;
+}
+.gco-retired-page h1 { margin-top: 9px; }
+.gco-retired-page p { color: var(--gco-muted); line-height: 1.65; }
+@media (max-width: 760px) {
+  .gco-home-trust { grid-template-columns: minmax(0, 1fr); }
+  .gco-home-trust .btn { justify-self: start; }
 }

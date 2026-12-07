@@ -13,7 +13,7 @@
   "use strict";
 
   const DAY_LABELS = { Mon: "Monday", Tue: "Tuesday", Wed: "Wednesday", Thu: "Thursday", Fri: "Friday", Sat: "Saturday", Sun: "Sunday" };
-  const CORE_PAGES = new Set(["index.html", "plan.html", "timetable.html", "progress.html", "resources.html"]);
+  const CORE_PAGES = new Set(["index.html", "plan.html", "timetable.html", "progress.html", "resources.html", "mission.html"]);
   const MOBILE_LINKS = [
     ["index.html", "Home", "⌂"],
     ["plan.html", "Plan", "＋"],

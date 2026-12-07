@@ -19,12 +19,78 @@
   const MODEL_KEY = "gcoStudyPlanner_v1";
   const PREF_PROPERTY = "autoCoursePlanner";
   const MAX_TOPIC_FIELD = 680;
-  const HISTORY_MODULES = [
+  const HISTORY_OPTIONS = Object.freeze({
+    period: [
+      ["AA", "America, 1840–1895: Expansion and consolidation"],
+      ["AB", "Germany, 1890–1945: Democracy and dictatorship"],
+      ["AC", "Russia, 1894–1945: Tsardom and communism"],
+      ["AD", "America, 1920–1973: Opportunity and inequality"]
+    ],
+    widerWorld: [
+      ["BA", "Conflict and tension: The First World War, 1894–1918"],
+      ["BB", "Conflict and tension: The inter-war years, 1918–1939"],
+      ["BC", "Conflict and tension between East and West, 1945–1972"],
+      ["BD", "Conflict and tension in Asia, 1950–1975"],
+      ["BE", "Conflict and tension in the Gulf and Afghanistan, 1990–2009"]
+    ],
+    thematic: [
+      ["AA", "Britain: Health and the people, c1000 to the present day"],
+      ["AB", "Britain: Power and the people, c1170 to the present day"],
+      ["AC", "Britain: Migration, empires and the people, c790 to the present day"]
+    ],
+    britishDepth: [
+      ["BA", "Norman England, c1066–c1100"],
+      ["BB", "Medieval England: the reign of Edward I, 1272–1307"],
+      ["BC", "Elizabethan England, c1568–1603"],
+      ["BD", "Restoration England, 1660–1685"]
+    ]
+  });
+  const HISTORY_SUPPORTED_ROUTE = Object.freeze({ period: "AB", widerWorld: "BB", thematic: "AA", britishDepth: "BC" });
+  const HISTORY_MODULES = Object.freeze([
     "Germany, 1890–1945: Democracy and dictatorship",
     "Conflict and tension: the inter-war years, 1918–1939",
     "Britain: Health and the people, c1000 to the present day",
     "Elizabethan England, c1568–1603"
-  ];
+  ]);
+  const COMBINED_SCIENCE_TOPICS = Object.freeze({
+    "8464": [
+      "Biology — Cell biology: cell structure, transport and cell division",
+      "Biology — Organisation: digestion, enzymes, the heart and plant systems",
+      "Biology — Infection and response: pathogens, disease and defence",
+      "Biology — Bioenergetics: photosynthesis, respiration and limiting factors",
+      "Biology — Homeostasis and response: nervous and hormonal control",
+      "Biology — Inheritance, variation and evolution",
+      "Biology — Ecology: ecosystems, cycles and biodiversity",
+      "Chemistry — Atomic structure and the periodic table",
+      "Chemistry — Bonding, structure and properties of matter",
+      "Chemistry — Quantitative chemistry: formulae, equations and moles",
+      "Chemistry — Chemical changes: reactivity, acids and electrolysis",
+      "Chemistry — Energy changes",
+      "Chemistry — Rate and extent of chemical change",
+      "Chemistry — Organic chemistry",
+      "Chemistry — Chemical analysis",
+      "Chemistry — Chemistry of the atmosphere",
+      "Chemistry — Using resources",
+      "Physics — Energy: stores, transfers, efficiency and resources",
+      "Physics — Electricity: circuits, current, potential difference and resistance",
+      "Physics — Particle model of matter",
+      "Physics — Atomic structure and radiation",
+      "Physics — Forces and motion",
+      "Physics — Waves",
+      "Physics — Magnetism and electromagnetism"
+    ],
+    "8465": [
+      "4.1 Building blocks — atoms, cells and behaviour on a small scale",
+      "4.2 Transport over larger distances — systems in animals and plants",
+      "4.3 Interactions with the environment — organisms, health and environmental factors",
+      "4.4 Explaining change — organisms, species and systems changing over time",
+      "4.5 Building blocks for understanding — organising patterns, properties and analysis",
+      "4.6 Interactions over small and large distances — forces and interactions in matter",
+      "4.7 Movement and interactions — motion, direction and chemical changes",
+      "4.8 Guiding Spaceship Earth towards a sustainable future — resources and sustainability",
+      "4.9 Key ideas — connect evidence and concepts across the Synergy course"
+    ]
+  });
 
   const C = (subject, board, qualification, code, url, topics, options = {}) => ({
     subject, board, qualification, code, url, topics,
@@ -38,6 +104,10 @@
   // Each course map is deliberately tied to the qualification code and
   // awarding organisation. A board name alone is not treated as a full course ID.
   const COURSES = Object.freeze({
+    "Combined Science": C("Combined Science", "AQA", "GCSE Combined Science: Trilogy or Synergy", "8464 / 8465",
+      "https://www.aqa.org.uk/subjects/science/gcse/science-8464/specification/specification-at-a-glance",
+      [], { setup: "combinedScience", tierRequired: true, tierLabel: "Combined Science exam tier", note: "Select the exact AQA qualification (Trilogy 8464 or Synergy 8465) and your Foundation/Higher tier before using automatic topic checkpoints." }),
+
     "Biology": C("Biology", "AQA", "GCSE Biology", "8461",
       "https://www.aqa.org.uk/subjects/biology/gcse/biology-8461/specification/subject-content",
       [
@@ -183,7 +253,7 @@
         "History exam skills — source utility, provenance and inference",
         "History exam skills — interpretations, causation, consequence, change and significance",
         "History exam skills — structured explanation and supported judgement"
-      ], { note: `Mapped to the four course areas on your saved History course: ${HISTORY_MODULES.join("; ")}. Confirm these still match your school's entry.` }),
+      ], { setup: "historyOptions", note: "AQA History requires one period study, one wider-world depth study, one thematic study and one British depth study. Select your school's four options below. Automatic checkpoints are currently mapped only for Germany 1890–1945, the inter-war years, Health and the people, and Elizabethan England; other routes remain available in manual topic mode." }),
 
     "Business": C("Business", "Pearson Edexcel", "GCSE Business", "1BS0",
       "https://qualifications.pearson.com/en/qualifications/edexcel-gcses/business-2017.html",
@@ -229,9 +299,11 @@
     const tiers = { ...(old.tiers || {}) };
     if (!tiers.Biology && ["Foundation", "Higher"].includes(old.tier)) tiers.Biology = old.tier;
     return {
-      version: 2,
+      version: 3,
       enabled: Boolean(old.enabled),
       tiers,
+      combinedScienceVariant: ["8464", "8465"].includes(String(old.combinedScienceVariant || "")) ? String(old.combinedScienceVariant) : "",
+      historyOptions: { ...(old.historyOptions || {}) },
       cursors: (() => {
         const source = old.cursors && typeof old.cursors === "object" ? old.cursors : {};
         const migrated = {};
@@ -253,9 +325,26 @@
     };
   }
 
+  function officialCourseUrl(subject, prefs = {}) {
+    if (subject === "Combined Science" && prefs.combinedScienceVariant === "8465") {
+      return "https://www.aqa.org.uk/subjects/science/gcse/science-8465/specification/specification-at-a-glance";
+    }
+    return COURSES[subject]?.url || "";
+  }
+
   function buildTopicList(subject, prefs = {}) {
     const course = COURSES[subject];
     if (!course) return [];
+    if (course.setup === "combinedScience") {
+      return COMBINED_SCIENCE_TOPICS[prefs.combinedScienceVariant] || [];
+    }
+    if (course.setup === "historyOptions") {
+      const selected = prefs.historyOptions || {};
+      const complete = Object.keys(HISTORY_SUPPORTED_ROUTE).every(key => HISTORY_OPTIONS[key].some(([code]) => code === selected[key]));
+      if (!complete) return [];
+      const matchesMappedRoute = Object.entries(HISTORY_SUPPORTED_ROUTE).every(([key, code]) => selected[key] === code);
+      return matchesMappedRoute ? course.topics : [];
+    }
     if (course.setup === "literatureTexts") {
       const t = prefs.literatureTexts || {};
       if (!["shakespeare", "novel", "modern", "poetry"].every(key => String(t[key] || "").trim())) return [];
@@ -301,6 +390,10 @@
   function validateCourseSelection(subjects, boardFor, prefs = {}) {
     if (!Array.isArray(subjects) || subjects.length === 0) return "Select at least one subject.";
     const seen = new Set();
+    const selectedNames = new Set(subjects.map(subject => String(subject).toLowerCase()));
+    if (selectedNames.has("combined science") && ["biology", "chemistry", "physics"].some(name => selectedNames.has(name))) {
+      return "Choose either Combined Science or separate Biology, Chemistry and Physics for this automatic plan. Use the qualification your school entered you for.";
+    }
     for (const subject of subjects) {
       if (seen.has(subject)) return `Remove the duplicate ${subject} selection.`;
       seen.add(subject);
@@ -310,6 +403,16 @@
       if (board !== course.board) return `Choose ${course.board} for ${subject}. The automatic course map is ${course.qualification} (${course.code}).`;
       if (course.tierRequired && !["Foundation", "Higher"].includes(prefs.tiers?.[subject])) {
         return `Choose Foundation or Higher tier for ${subject}.`;
+      }
+      if (course.setup === "combinedScience" && !["8464", "8465"].includes(prefs.combinedScienceVariant)) {
+        return "Choose whether your AQA Combined Science course is Trilogy (8464) or Synergy (8465).";
+      }
+      if (course.setup === "historyOptions") {
+        const selected = prefs.historyOptions || {};
+        const missing = Object.keys(HISTORY_SUPPORTED_ROUTE).filter(key => !HISTORY_OPTIONS[key].some(([code]) => code === selected[key]));
+        if (missing.length) return "Choose one option in each of the four AQA History sections before generating the automatic plan.";
+        const mapped = Object.entries(HISTORY_SUPPORTED_ROUTE).every(([key, code]) => selected[key] === code);
+        if (!mapped) return "Your AQA History options are selected, but this automatic topic map currently covers Germany 1890–1945, the inter-war years, Health and the people, and Elizabethan England. Switch to manual topics for your selected route; no incorrect topics will be generated.";
       }
       if (course.setup === "literatureTexts") {
         const t = prefs.literatureTexts || {};
@@ -395,7 +498,7 @@
       const kicker = doc.createElement("span"); kicker.className = "gco-kicker"; kicker.textContent = "COURSE-AWARE PLANNING";
       const title = doc.createElement("h2"); title.id = "gcoAutoCourseHeading"; title.textContent = "Automatic course planning";
       const description = doc.createElement("p"); description.textContent = "Select your subjects and the correct qualifications. ONTRACK supplies curriculum checkpoints for every selected subject, then the existing scheduler places them into your available study time.";
-      const scope = doc.createElement("p"); scope.className = "gco-auto-course-pilot"; scope.textContent = "Current mapped courses: Biology, Chemistry, Physics, Maths, English Language, English Literature, History, Business and BTEC Digital Information Technology.";
+      const scope = doc.createElement("p"); scope.className = "gco-auto-course-pilot"; scope.textContent = "Current mapped courses: AQA Combined Science (Trilogy or Synergy), separate AQA Biology/Chemistry/Physics, Edexcel Maths, AQA English Language/Literature and the listed AQA History route, Edexcel Business and Pearson BTEC Digital Information Technology.";
       copy.append(kicker, title, description, scope);
       const controls = doc.createElement("div"); controls.className = "gco-auto-course-controls";
       const manual = doc.createElement("button"); manual.type = "button"; manual.id = "gcoManualModeButton"; manual.className = "btn secondary small"; manual.textContent = "Enter my own topics";
@@ -415,6 +518,41 @@
       const box = doc.createElement("div"); box.className = "gco-course-specific-controls";
       const heading = doc.createElement("strong"); heading.textContent = `${course.qualification} · ${course.code}`;
       box.appendChild(heading);
+      if (course.setup === "combinedScience") {
+        const label = doc.createElement("label"); label.textContent = "AQA Combined Science qualification";
+        const select = doc.createElement("select");
+        select.dataset.gcoCombinedScienceVariant = "true";
+        select.innerHTML = '<option value="">Choose qualification</option><option value="8464">Combined Science: Trilogy · 8464</option><option value="8465">Combined Science: Synergy · 8465</option>';
+        select.value = prefs.combinedScienceVariant || "";
+        select.addEventListener("change", () => {
+          savePrefs({ ...prefs, combinedScienceVariant: select.value, updatedAt: new Date().toISOString() });
+          scheduleRefresh();
+        });
+        label.appendChild(select); box.appendChild(label);
+      }
+      if (course.setup === "historyOptions") {
+        const fields = [
+          ["period", "Paper 1 · Period study"],
+          ["widerWorld", "Paper 1 · Wider-world depth study"],
+          ["thematic", "Paper 2 · Thematic study"],
+          ["britishDepth", "Paper 2 · British depth study"]
+        ];
+        fields.forEach(([key, labelText]) => {
+          const label = doc.createElement("label"); label.textContent = labelText;
+          const select = doc.createElement("select");
+          select.dataset.gcoHistoryOption = key;
+          const blank = doc.createElement("option"); blank.value = ""; blank.textContent = "Choose your school's option"; select.appendChild(blank);
+          HISTORY_OPTIONS[key].forEach(([code, name]) => {
+            const option = doc.createElement("option"); option.value = code; option.textContent = `${code} · ${name}`; select.appendChild(option);
+          });
+          select.value = prefs.historyOptions?.[key] || "";
+          select.addEventListener("change", () => {
+            savePrefs({ ...prefs, historyOptions: { ...prefs.historyOptions, [key]: select.value }, updatedAt: new Date().toISOString() });
+            scheduleRefresh();
+          });
+          label.appendChild(select); box.appendChild(label);
+        });
+      }
       if (course.tierRequired) {
         const label = doc.createElement("label"); label.textContent = course.tierLabel;
         const select = doc.createElement("select"); select.dataset.gcoTierSubject = subject;
@@ -492,9 +630,11 @@
       let summary = card.querySelector(".gco-auto-topic-summary");
       if (!summary) { summary = doc.createElement("div"); summary.className = "gco-auto-topic-summary"; }
       summary.replaceChildren();
-      const title = doc.createElement("strong"); const course = COURSES[subject]; title.textContent = `${course.qualification} (${course.code})`;
+      const title = doc.createElement("strong"); const course = COURSES[subject];
+      const displayedCode = course.setup === "combinedScience" ? (prefs.combinedScienceVariant || "8464 / 8465") : course.code;
+      title.textContent = `${course.qualification} (${displayedCode})`;
       const detail = doc.createElement("span"); detail.textContent = `${buildTopicList(subject, prefs).length} mapped syllabus checkpoints · ${batch.items.length} loaded into this plan.`;
-      const link = doc.createElement("a"); link.href = course.url; link.target = "_blank"; link.rel = "noopener noreferrer"; link.textContent = "View official specification ↗";
+      const link = doc.createElement("a"); link.href = officialCourseUrl(subject, prefs); link.target = "_blank"; link.rel = "noopener noreferrer"; link.textContent = "View official specification ↗";
       summary.append(title, detail, link);
       const controls = card.querySelector(".gco-course-specific-controls");
       if (controls) controls.insertAdjacentElement("afterend", summary); else card.insertBefore(summary, field.closest("label"));
@@ -535,7 +675,9 @@
         const canMapThisSubject = boardFor(subject) === course.board &&
           (!course.tierRequired || ["Foundation", "Higher"].includes(selectedTier(subject))) &&
           (course.setup !== "literatureTexts" || buildTopicList(subject, prefs).length > 0) &&
-          (course.setup !== "btecDIT" || prefs.itQualification === "603/7050/6");
+          (course.setup !== "btecDIT" || prefs.itQualification === "603/7050/6") &&
+          (course.setup !== "combinedScience" || ["8464", "8465"].includes(prefs.combinedScienceVariant)) &&
+          (course.setup !== "historyOptions" || buildTopicList(subject, prefs).length > 0);
         if (canMapThisSubject) {
           const batch = batchFor(subject);
           if (!(field.readOnly && lastAutoValues.get(subject) === field.value && batch?.value === field.value)) applyAutoDisplay(subject, batch);
@@ -631,7 +773,7 @@
           const session = model.sessions.find(item => String(item.id) === String(card.dataset.sessionId));
           const course = session && COURSES[session.subject]; if (!session || !course) return;
           const line = doc.createElement("p"); line.className = "gco-auto-course-reference gco-multi-course-reference";
-          const link = doc.createElement("a"); link.href = course.url; link.target = "_blank"; link.rel = "noopener noreferrer"; link.textContent = `Official ${course.code} specification ↗`;
+          const link = doc.createElement("a"); link.href = officialCourseUrl(session.subject, prefs); link.target = "_blank"; link.rel = "noopener noreferrer"; link.textContent = `Official ${course.code} specification ↗`;
           line.appendChild(link); card.appendChild(line);
         });
       };
@@ -665,6 +807,9 @@
     courses: COURSES,
     literatureFields: LITERATURE_FIELDS,
     historyModules: HISTORY_MODULES,
+    historyOptions: HISTORY_OPTIONS,
+    combinedScienceTopics: COMBINED_SCIENCE_TOPICS,
+    officialCourseUrl,
     normalisePrefs,
     buildTopicList,
     buildBatch,

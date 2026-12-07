@@ -75,8 +75,15 @@
       const gradeField = [...document.querySelectorAll("[data-subject-grade]")].find(el => el.dataset.subjectGrade === name);
       const timeField = [...document.querySelectorAll("[data-subject-minutes]")].find(el => el.dataset.subjectMinutes === name);
       const boardField = [...document.querySelectorAll("[data-subject-board]")].find(el => el.dataset.subjectBoard === name);
-      const topics = clean(topicField?.value, 700).split(/[;\n]+/).map(value => clean(value, 120)).filter(Boolean);
-      if (!topics.length) throw new Error(`Add at least one topic for ${name}. Separate different topics with semicolons.`);
+      const rawTopicValue = String(topicField?.value || "").trim();
+      if (rawTopicValue.length > 700) throw new Error(`The topic focus for ${name} is too long. Keep the full list within 700 characters.`);
+      const rawTopics = rawTopicValue.split(/[;\n]+/).map(value => value.trim()).filter(Boolean);
+      if (!rawTopics.length) throw new Error(`Add at least one topic for ${name}. Separate different topics with semicolons.`);
+      if (rawTopics.some(topic => topic.length < 2)) throw new Error(`Each ${name} topic must contain at least two characters. Remove any empty or incomplete topic.`);
+      if (rawTopics.some(topic => topic.length > 120)) throw new Error(`Keep each ${name} topic to 120 characters or fewer.`);
+      const topics = rawTopics.map(value => clean(value, 120));
+      const uniqueTopics = new Set(topics.map(value => value.toLocaleLowerCase()));
+      if (uniqueTopics.size !== topics.length) throw new Error(`The ${name} topic list contains a duplicate. Remove repeated topics before generating your plan.`);
       const rawTarget = String(timeField?.value || "").trim();
       const weeklyMinutes = rawTarget === "" ? null : Number(rawTarget);
       if (rawTarget && (!Number.isInteger(weeklyMinutes) || weeklyMinutes < 15 || weeklyMinutes > 1800 || weeklyMinutes % 5 !== 0)) {
@@ -93,11 +100,10 @@
     if (!subjects.length) throw new Error("Select at least one subject.");
     const names = subjects.map(item => item.name.toLowerCase());
     if (new Set(names).size !== names.length) throw new Error("A subject has been selected more than once. Remove the duplicate before continuing.");
-    const hasScience = subjects.some(item => item.name.toLowerCase() === "science");
+    const hasScience = subjects.some(item => ["science", "combined science"].includes(item.name.toLowerCase()));
     const specificScience = subjects.some(item => ["biology", "chemistry", "physics"].includes(item.name.toLowerCase()));
     if (hasScience && specificScience) {
-      const proceed = window.confirm("You selected both Science and a separate Biology, Chemistry or Physics subject. Keep both only if Science is a separate Combined Science course. Continue?");
-      if (!proceed) throw new Error("Check the Science subject selection, then generate your plan again.");
+      throw new Error("Choose either Combined Science or separate Biology, Chemistry and Physics. Do not add both routes to the same plan.");
     }
     return subjects;
   }
@@ -149,13 +155,17 @@
   function topicTasks(subjectValue, topicValue, boardValue) {
     const rawSubject = clean(subjectValue, 60).toLowerCase();
     const t = clean(topicValue, 120).toLowerCase();
-    // Combined Science is routed through the relevant discipline based on
-    // the student's own topic, without silently renaming their saved subject.
-    const s = rawSubject === "science"
+    // Combined Science keeps its saved subject name, while Trilogy topic labels
+    // route the study instructions through the matching discipline. Synergy's
+    // integrated 4.1–4.9 checkpoints deliberately use the general science path.
+    const combinedDiscipline = rawSubject === "combined science"
+      ? (t.match(/^(biology|chemistry|physics)\s*[—-]/i)?.[1] || "")
+      : "";
+    const s = combinedDiscipline || (rawSubject === "science"
       ? (/cell|organism|pathogen|photosynthesis|respiration|inheritance|ecology|homeostasis|enzyme|biology/.test(t) ? "biology"
         : /atom|bond|mole|chemical|acid|reaction|periodic|electrolysis|chemistry/.test(t) ? "chemistry"
         : /energy|electric|force|motion|wave|particle|radioactiv|magnet|physics|pressure/.test(t) ? "physics" : "science")
-      : rawSubject;
+      : rawSubject);
     const board = clean(boardValue, 40);
     const suffix = board ? ` Keep the terminology and assessment style aligned to ${board}.` : " Use the terminology from your course specification.";
 

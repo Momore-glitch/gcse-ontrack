@@ -161,7 +161,7 @@
     data.papers += 1;
     registerActivity("Past paper completed");
     renderProgress();
-    if ($("goalMessage")) $("goalMessage").textContent = "Paper recorded. For detailed scores, topic diagnosis and next-action tracking, use the Premium evidence tracker.";
+    if ($("goalMessage")) $("goalMessage").textContent = "Paper recorded. Add topic-level evidence in your Learning Record and record any errors in the Mistake & Fix Log.";
   }
 
   function completeGoal() {
