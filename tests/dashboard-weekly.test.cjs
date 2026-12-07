@@ -228,13 +228,13 @@ test("recovery restores missing records but never overwrites a present value", (
 });
 
 
-test("Mission and Premium Tracker load shared storage before writing student records", () => {
+test("Mission loads shared storage first and the legacy Premium Tracker route is now no-account", () => {
   const mission = fs.readFileSync(path.join(root, "mission.html"), "utf8");
-  const premium = fs.readFileSync(path.join(root, "premium-tracker.html"), "utf8");
+  const legacyTracker = fs.readFileSync(path.join(root, "premium-tracker.html"), "utf8");
   const missionStorage = mission.indexOf('<script src="storage.js"></script>');
   const missionFeature = mission.indexOf('<script src="js/revision-mission.js"></script>');
-  const premiumStorage = premium.indexOf('<script src="storage.js"></script>');
-  const premiumFeature = premium.indexOf('<script src="js/premium-tracker.js"></script>');
   assert.ok(missionStorage >= 0 && missionStorage < missionFeature, "Mission must load storage.js before revision-mission.js");
-  assert.ok(premiumStorage >= 0 && premiumStorage < premiumFeature, "Premium Tracker must load storage.js before premium tracker scripts");
+  assert.match(legacyTracker, /Study evidence now lives in Progress/);
+  assert.match(legacyTracker, /progress.html#gcoLearningEvidence/);
+  assert.doesNotMatch(legacyTracker, /supabase|premium-tracker\.js|account-status/i);
 });

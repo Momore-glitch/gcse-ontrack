@@ -1,0 +1,125 @@
+/* GCSE ONTRACK — shared navigation for every page in the repository. */
+(() => {
+  "use strict";
+
+  const PRIMARY_LINKS = [
+    ["index.html", "Home"],
+    ["plan.html", "Planner"],
+    ["timetable.html", "Timetable"],
+    ["progress.html", "Progress"],
+    ["resources.html", "Resource Centre"]
+  ];
+  const MORE_LINKS = [
+    ["mission.html", "Focused study session"],
+    ["past-papers.html", "Exam papers & lesson links"],
+    ["guides.html", "Study guides"],
+    ["how-to-revise-for-gcse.html", "Study approach guide"]
+  ];
+  const PRODUCT_PAGES = new Set([
+    "index.html", "plan.html", "timetable.html", "progress.html", "resources.html", "mission.html"
+  ]);
+
+  const currentPage = () => {
+    const last = location.pathname.split("/").filter(Boolean).pop() || "index.html";
+    return /\.html?$/i.test(last) ? last.toLowerCase() : "index.html";
+  };
+
+  function makeLink(href, label, current) {
+    const anchor = document.createElement("a");
+    anchor.href = href;
+    anchor.textContent = label;
+    if (href === current) {
+      anchor.classList.add("active");
+      anchor.setAttribute("aria-current", "page");
+    }
+    return anchor;
+  }
+
+  function buildNavigation(current) {
+    const nav = document.createElement("nav");
+    nav.className = "gco-main-nav";
+    nav.setAttribute("aria-label", "Main navigation");
+
+    const brand = makeLink("index.html", "GCSE ONTRACK", current);
+    brand.className = "gco-brand-link";
+    brand.setAttribute("aria-label", "GCSE ONTRACK home");
+    nav.appendChild(brand);
+
+    const primary = document.createElement("div");
+    primary.className = "gco-nav-primary";
+    PRIMARY_LINKS.forEach(([href, label]) => primary.appendChild(makeLink(href, label, current)));
+    nav.appendChild(primary);
+
+    const more = document.createElement("details");
+    more.className = "gco-nav-more";
+    const isMorePage = MORE_LINKS.some(([href]) => href === current);
+    if (isMorePage) more.open = true;
+    const summary = document.createElement("summary");
+    summary.textContent = "More";
+    if (isMorePage) summary.setAttribute("aria-current", "true");
+    more.appendChild(summary);
+
+    const menu = document.createElement("div");
+    menu.className = "gco-nav-menu";
+    MORE_LINKS.forEach(([href, label]) => menu.appendChild(makeLink(href, label, current)));
+    more.appendChild(menu);
+    nav.appendChild(more);
+    return nav;
+  }
+
+  function installSharedStyles(doc) {
+    if (doc.querySelector('link[data-gco-shell-css="true"]')) return;
+    if ([...doc.querySelectorAll('link[rel="stylesheet"]')].some(link => link.getAttribute("href") === "css/ontrack-overhaul.css")) return;
+    const css = doc.createElement("link");
+    css.rel = "stylesheet";
+    css.href = "css/ontrack-overhaul.css";
+    css.dataset.gcoShellCss = "true";
+    doc.head.appendChild(css);
+  }
+
+  function installProductExperience(root, current) {
+    if (!PRODUCT_PAGES.has(current)) return;
+    const doc = root.document;
+    if (!doc.querySelector('link[data-gco-product-css="true"]') &&
+        ![...doc.querySelectorAll('link[rel="stylesheet"]')].some(link => link.getAttribute("href") === "css/ontrack-product-experience.css")) {
+      const css = doc.createElement("link");
+      css.rel = "stylesheet";
+      css.href = "css/ontrack-product-experience.css";
+      css.dataset.gcoProductCss = "true";
+      doc.head.appendChild(css);
+    }
+    if (!doc.getElementById("gcoProductExperienceScript")) {
+      const script = doc.createElement("script");
+      script.id = "gcoProductExperienceScript";
+      script.src = "js/ontrack-product-experience.js";
+      script.defer = true;
+      doc.body.appendChild(script);
+    }
+  }
+
+  function install() {
+    const doc = document;
+    const current = currentPage();
+    installSharedStyles(doc);
+
+    const nav = buildNavigation(current);
+    const oldNavs = [...doc.querySelectorAll("nav")].filter(old => !old.classList.contains("gco-mobile-dock"));
+    if (oldNavs.length) {
+      oldNavs[0].replaceWith(nav);
+      oldNavs.slice(1).forEach(old => old.remove());
+    } else {
+      const host = doc.querySelector(".container") || doc.body;
+      host.insertBefore(nav, host.firstChild);
+    }
+
+    doc.body.classList.add("gco-app");
+    doc.body.dataset.gcoPage = current.replace(/\.html$/i, "");
+    installProductExperience(window, current);
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", install, { once: true });
+  } else {
+    install();
+  }
+})();
