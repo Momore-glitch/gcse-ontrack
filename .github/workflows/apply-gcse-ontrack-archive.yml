@@ -1,0 +1,80 @@
+name: Apply GCSE ONTRACK replacement archive
+
+on:
+  push:
+    branches:
+      - gcse-ontrack-complete-update
+    paths:
+      - gcse-ontrack-complete-replacement.zip
+
+permissions:
+  contents: write
+
+concurrency:
+  group: gcse-ontrack-archive-import
+  cancel-in-progress: false
+
+jobs:
+  apply-archive:
+    if: github.ref == 'refs/heads/gcse-ontrack-complete-update'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the update branch
+        uses: actions/checkout@v4
+        with:
+          ref: gcse-ontrack-complete-update
+          fetch-depth: 0
+
+      - name: Verify, extract and apply the complete project
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          ARCHIVE="gcse-ontrack-complete-replacement.zip"
+          EXPECTED_SHA256="c1b00e371430d0217fd890c826820d5d21780de453377ee6699b8c7f845155cc"
+          EXPECTED_FILES=85
+
+          if [[ ! -f "$ARCHIVE" ]]; then
+            echo "::error::The replacement ZIP is missing from the repository root."
+            exit 1
+          fi
+
+          ACTUAL_SHA256="$(sha256sum "$ARCHIVE" | cut -d ' ' -f 1)"
+          if [[ "$ACTUAL_SHA256" != "$EXPECTED_SHA256" ]]; then
+            echo "::error::The uploaded ZIP does not match the verified replacement archive."
+            exit 1
+          fi
+
+          WORK_DIR="$(mktemp -d)"
+          unzip -q "$ARCHIVE" -d "$WORK_DIR"
+          SOURCE_DIR="$WORK_DIR/gcse-ontrack-main"
+
+          if [[ ! -d "$SOURCE_DIR" ]]; then
+            echo "::error::The ZIP does not contain the expected gcse-ontrack-main folder."
+            exit 1
+          fi
+
+          ACTUAL_FILES="$(find "$SOURCE_DIR" -type f | wc -l | tr -d ' ')"
+          if [[ "$ACTUAL_FILES" != "$EXPECTED_FILES" ]]; then
+            echo "::error::Expected $EXPECTED_FILES project files but found $ACTUAL_FILES. Nothing was applied."
+            exit 1
+          fi
+
+          # Make the project files on the update branch match the verified ZIP.
+          # Keep Git metadata and this importer workflow intact.
+          rsync -a --delete \
+            --exclude='.git/' \
+            --exclude='.github/' \
+            "$SOURCE_DIR/" "$GITHUB_WORKSPACE/"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+
+          if git diff --cached --quiet; then
+            echo "No project changes were needed."
+            exit 0
+          fi
+
+          git commit -m "Apply complete GCSE ONTRACK replacement"
+          git push origin HEAD:gcse-ontrack-complete-update
