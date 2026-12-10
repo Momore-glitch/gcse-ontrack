@@ -39,3 +39,4 @@ The `tests/` folder contains Node's built-in test-runner tests for calendar mani
 ## Uploading a complete replacement
 
 Back up the current repository first. Extract the supplied ZIP, open the `gcse-ontrack-main` folder, and upload its contents to the repository root so `index.html`, `plan.html`, `css/`, `js/`, `assets/` and root-level compatibility files retain their paths. Upload the complete extracted contents, not the ZIP file itself. Do not delete browser data when replacing website files. The site is static; there is no package installation or build step.
+Deployment refresh requested — 10 December 2026.
