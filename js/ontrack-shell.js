@@ -1,4 +1,4 @@
-/* GCSE ONTRACK — shared navigation for every page in the repository. */
+/* GCSE ONTRACK — shared navigation and connected product shell. */
 (() => {
   "use strict";
 
@@ -6,15 +6,11 @@
     ["index.html", "Home"],
     ["plan.html", "Planner"],
     ["timetable.html", "Timetable"],
-    ["progress.html", "Progress"],
-    ["resources.html", "Resource Centre"]
+    ["progress.html", "Progress"]
   ];
-  const MORE_LINKS = [
-    ["mission.html", "Focused study session"],
-    ["past-papers.html", "Exam papers & lesson links"],
-    ["guides.html", "Study guides"],
-    ["how-to-revise-for-gcse.html", "Study approach guide"]
-  ];
+  // Resource management supports the four core destinations; it is not a fifth
+  // primary workflow. Other legacy/support pages remain available by direct link.
+  const MORE_LINKS = [["resources.html", "Resource Centre"]];
   const PRODUCT_PAGES = new Set([
     "index.html", "plan.html", "timetable.html", "progress.html", "resources.html", "mission.html"
   ]);
@@ -97,6 +93,24 @@
     }
   }
 
+  function installCoreWorkspaceExperience(doc, current) {
+    if (!PRODUCT_PAGES.has(current)) return;
+    if (!doc.querySelector('link[data-gco-core-workspace-css="true"]')) {
+      const css = doc.createElement("link");
+      css.rel = "stylesheet";
+      css.href = "css/ontrack-core-workspace.css";
+      css.dataset.gcoCoreWorkspaceCss = "true";
+      doc.head.appendChild(css);
+    }
+    if (!doc.getElementById("gcoCoreWorkspaceScript")) {
+      const script = doc.createElement("script");
+      script.id = "gcoCoreWorkspaceScript";
+      script.src = "js/ontrack-core-workspace.js";
+      script.async = true;
+      doc.body.appendChild(script);
+    }
+  }
+
   function install() {
     const doc = document;
     const current = currentPage();
@@ -115,6 +129,7 @@
     doc.body.classList.add("gco-app");
     doc.body.dataset.gcoPage = current.replace(/\.html$/i, "");
     installProductExperience(window, current);
+    installCoreWorkspaceExperience(doc, current);
   }
 
   if (document.readyState === "loading") {
