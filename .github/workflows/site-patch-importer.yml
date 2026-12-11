@@ -1,0 +1,206 @@
+name: Prepare GCSE ONTRACK site update
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - site-update.zip
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: gco-site-update-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  prepare-update:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the uploaded update
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Prepare a clean update branch
+        id: branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          BRANCH="codex/site-update-${GITHUB_SHA:0:8}-${GITHUB_RUN_ATTEMPT}"
+          git switch --create "$BRANCH"
+          echo "name=$BRANCH" >> "$GITHUB_OUTPUT"
+
+      - name: Validate and apply the patch archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 <<'PY'
+          from pathlib import Path, PurePosixPath
+          from zipfile import ZipFile
+          import shutil
+          import stat
+          import sys
+
+          archive = Path("site-update.zip")
+          if not archive.is_file():
+              sys.exit("ERROR: site-update.zip is missing.")
+
+          # Patches may add or replace application files, never delete files,
+          # change workflow permissions, or overwrite repository metadata.
+          root_files = {
+              "index.html", "plan.html", "timetable.html",
+              "progress.html", "resources.html",
+              "styles.css", "storage.js", "resources.js"
+          }
+          allowed_extensions = {
+              "js": {".js"},
+              "css": {".css"},
+              "tests": {".cjs"}
+          }
+
+          max_files = 150
+          max_total_size = 12 * 1024 * 1024
+          max_single_size = 2 * 1024 * 1024
+
+          with ZipFile(archive) as bundle:
+              members = [item for item in bundle.infolist() if not item.is_dir()]
+              if not members:
+                  sys.exit("ERROR: the ZIP contains no files.")
+              if len(members) > max_files:
+                  sys.exit(f"ERROR: too many files ({len(members)}; limit {max_files}).")
+
+              seen = set()
+              total_size = 0
+              validated = []
+
+              for item in members:
+                  name = item.filename
+                  path = PurePosixPath(name)
+
+                  if (
+                      not name or name.startswith("/") or "\\" in name
+                      or path.is_absolute() or ".." in path.parts
+                      or "." in path.parts
+                  ):
+                      sys.exit(f"ERROR: unsafe archive path: {name!r}")
+
+                  if name in seen:
+                      sys.exit(f"ERROR: duplicate archive path: {name}")
+                  seen.add(name)
+
+                  mode = (item.external_attr >> 16) & 0xFFFF
+                  if stat.S_ISLNK(mode):
+                      sys.exit(f"ERROR: symbolic links are not allowed: {name}")
+
+                  if len(path.parts) == 1:
+                      allowed = name in root_files
+                  else:
+                      top = path.parts[0]
+                      allowed = (
+                          top in allowed_extensions
+                          and len(path.parts) >= 2
+                          and all(part not in {"", ".git", ".github"} for part in path.parts)
+                          and Path(name).suffix.lower() in allowed_extensions[top]
+                      )
+
+                  if not allowed:
+                      sys.exit(f"ERROR: file path is not allowed in a site patch: {name}")
+
+                  size = item.file_size
+                  if size > max_single_size:
+                      sys.exit(f"ERROR: file is too large: {name}")
+                  total_size += size
+                  if total_size > max_total_size:
+                      sys.exit("ERROR: patch exceeds the 12 MB uncompressed size limit.")
+
+                  validated.append((item, path))
+
+              if not validated:
+                  sys.exit("ERROR: no permitted application files were found.")
+
+              for item, path in validated:
+                  destination = Path(*path.parts)
+                  destination.parent.mkdir(parents=True, exist_ok=True)
+                  with bundle.open(item, "r") as source, destination.open("wb") as target:
+                      shutil.copyfileobj(source, target)
+
+          archive.unlink()
+          print(f"Applied {len(validated)} validated files. Existing unrelated files were left untouched.")
+          PY
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check JavaScript syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -d '' files < <(find . -type f -name '*.js' -not -path './.git/*' -print0)
+          for file in "${files[@]}"; do
+            node --check "$file"
+          done
+          echo "Syntax check passed for ${#files[@]} JavaScript files."
+
+      - name: Run the full automated test suite
+        run: node --test tests/*.test.cjs
+
+      - name: Commit the update branch
+        id: commit
+        shell: bash
+        env:
+          PATCH_BRANCH: ${{ steps.branch.outputs.name }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "::error::The patch produced no changes."
+            exit 1
+          fi
+          git commit -m "Prepare GCSE ONTRACK site-wide update"
+          git push origin "HEAD:${PATCH_BRANCH}"
+
+      - name: Open a pull request for review
+        uses: actions/github-script@v7
+        env:
+          PATCH_BRANCH: ${{ steps.branch.outputs.name }}
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const head = `${owner}:${process.env.PATCH_BRANCH}`;
+            const existing = await github.rest.pulls.list({
+              owner, repo, state: "open", base: "main", head
+            });
+            if (existing.data.length) {
+              core.info(`Update pull request already exists: ${existing.data[0].html_url}`);
+              core.setOutput("pull_request_url", existing.data[0].html_url);
+            } else {
+              const created = await github.rest.pulls.create({
+                owner, repo,
+                head: process.env.PATCH_BRANCH,
+                base: "main",
+                title: "GCSE ONTRACK — coordinated site update",
+                body: [
+                  "## Coordinated GCSE ONTRACK update",
+                  "",
+                  "This pull request was prepared from `site-update.zip`.",
+                  "",
+                  "- The archive was path-validated before extraction.",
+                  "- The patch only adds or replaces permitted application files; it cannot delete unrelated project files or alter workflows.",
+                  "- JavaScript syntax checks passed.",
+                  "- The repository test suite passed.",
+                  "",
+                  "Review the changed files and checks before merging. GitHub Pages deploys from `main` after the merge."
+                ].join("\n")
+              });
+              core.info(`Created update pull request: ${created.data.html_url}`);
+              core.setOutput("pull_request_url", created.data.html_url);
+            }
