@@ -1,0 +1,72 @@
+/* GCSE ONTRACK — core workspace hierarchy and disclosure patterns. */
+.gco-home-brand{display:flex;align-items:center;gap:13px;margin:0 0 18px}
+.gco-home-brand img{display:block;width:54px;height:54px;object-fit:contain;flex:0 0 auto}
+.gco-home-brand>div{display:grid;gap:2px}
+.gco-home-brand strong{color:var(--gco-ink);font-size:.92rem;font-weight:950;letter-spacing:.15em}
+.gco-home-brand span{color:var(--gco-muted);font-size:.8rem;line-height:1.4}
+.gco-home-welcome h1{max-width:680px}
+.gco-needs-attention{margin-top:18px;padding:15px;border:1px solid #e5d8c8;border-radius:15px;background:#fffaf3}
+.gco-needs-attention .gco-section-head{margin-bottom:12px}
+.gco-needs-attention .gco-kicker{color:#82621d}
+.gco-needs-attention .gco-upcoming-card{background:#fff}
+.gco-needs-attention[hidden]{display:none!important}
+.gco-home-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
+.gco-home-metric-secondary{display:none!important}
+.gco-home-metric-attention{border-color:#d9cdaF;background:#fffdf8}
+.gco-home-metric-attention strong{color:#765817}
+.gco-progress-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+.gco-progress-stats>div:nth-child(n+3){display:none}
+.gco-shortcuts{grid-template-columns:repeat(3,minmax(0,1fr))}
+.gco-home-trust{display:block;padding:13px 16px;margin-top:18px;border:1px solid var(--gco-line);border-radius:13px;background:#fffdf8}
+.gco-home-trust h2{margin:0 0 4px;font-size:.88rem}
+.gco-home-trust p{margin:0;color:#57534a;font-size:.82rem;font-weight:600;line-height:1.5}
+
+.gco-collapsible-panel{min-width:0;border:1px solid var(--gco-line);border-radius:14px;background:#fffefa;padding:0 15px;margin:14px 0}
+.gco-collapsible-panel>summary{display:flex;align-items:center;min-height:48px;gap:10px;list-style:none;color:var(--gco-ink);font-size:.9rem;font-weight:850;cursor:pointer}
+.gco-collapsible-panel>summary::-webkit-details-marker{display:none}
+.gco-collapsible-panel>summary:after{content:"＋";margin-left:auto;color:#8b6a21;font-size:1.1rem;font-weight:700}
+.gco-collapsible-panel[open]>summary:after{content:"−"}
+.gco-collapsible-panel>summary:focus-visible{outline:3px solid rgba(160,119,29,.72);outline-offset:3px;border-radius:7px}
+.gco-disclosure-note{margin:0 0 12px;color:var(--gco-muted);font-size:.83rem;line-height:1.5}
+.gco-disclosure-content{padding:3px 0 14px}
+.gco-availability-disclosure{margin:0 0 18px}
+.gco-availability-disclosure .planner-section-heading{margin-top:5px}
+.gco-availability-disclosure .availability-list{margin-top:10px}
+.gco-manual-session-disclosure{margin:18px 0;padding:0 15px 12px;border:1px solid var(--gco-line);border-radius:14px;background:#fffefa}
+.gco-manual-session-disclosure .manual-session-panel{margin:0;padding:0;border:0;box-shadow:none;background:transparent}
+.gco-manual-session-disclosure .manual-session-panel .section-heading{margin-top:8px}
+.gco-app[data-gco-page="progress"] .grid.grid4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.gco-app #gcoScheduleProgress{grid-column:1/-1;width:100%;min-width:0}
+.gco-app #quickActions{grid-column:1/-1;min-width:0}
+.gco-app #quickActions .gco-collapsible-panel{margin:8px 0 0}
+.gco-app .gco-disclosure-wrap{grid-column:1/-1}
+.gco-app .gco-disclosure-wrap>.grid{margin:8px 0 0}
+.gco-app .gco-mistake-disclosure{margin-top:14px}
+.gco-app .gco-mistake-disclosure .gco-disclosure-content{display:grid;gap:12px}
+.gco-app .free-mistake-log>h2{margin-bottom:4px}
+.gco-app .free-mistake-log>.mistake-count{margin-top:8px}
+.gco-app #gcoLearningEvidence{margin:18px 0}
+.gco-mobile-dock{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+.gco-mobile-dock a[href="resources.html"]{display:none!important}
+
+@media(max-width:760px){
+  .gco-home-brand{gap:10px;margin-bottom:13px}
+  .gco-home-brand img{width:46px;height:46px}
+  .gco-home-brand strong{font-size:.82rem}
+  .gco-home-brand span{font-size:.76rem}
+  .gco-home-metrics{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+  .gco-home-metric{padding:12px 9px;text-align:center}
+  .gco-home-metric strong{font-size:1.45rem}
+  .gco-home-metric span{font-size:.68rem;line-height:1.25}
+  .gco-progress-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .gco-shortcuts{grid-template-columns:1fr;gap:8px}
+  .gco-shortcut{min-height:0;padding:15px}
+  .gco-collapsible-panel{padding:0 12px}
+  .gco-app[data-gco-page="progress"] .grid.grid4{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .gco-manual-session-disclosure{padding:0 12px 10px}
+}
+@media(max-width:380px){
+  .gco-home-metric strong{font-size:1.3rem}
+  .gco-home-metric span{font-size:.65rem}
+}
+@media(prefers-reduced-motion:reduce){.gco-core-workspace *{scroll-behavior:auto!important;transition-duration:.01ms!important}}
