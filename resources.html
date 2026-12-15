@@ -1,29 +1,141 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f6f5f1"><title>Resource Centre | GCSE ONTRACK</title><meta name="description" content="Organise your GCSE third-party resource links, topic notes, videos and exam practice pages in one connected library."><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="css/ontrack-overhaul.css"></head>
-<body><div class="container">
-<nav aria-label="Main navigation"><a href="index.html">Home</a><a href="plan.html">Planner</a><a href="timetable.html">Timetable</a><a href="progress.html">Progress</a><a href="resources.html">Resource Centre</a></nav>
-<main>
-<header class="pageHeader"><span class="gco-kicker">YOUR THIRD-PARTY RESOURCE WORKSPACE</span><h1>Resource Centre</h1><p>Keep the learning sites you trust organised by subject and topic. Open saved links inside GCSE ONTRACK wherever the provider permits it, then attach them to the right timetable session.</p></header>
-<div class="grid grid4" style="margin-bottom:18px"><div class="panel stat"><h3>Active resources</h3><strong id="totalResources">0</strong></div><div class="panel stat"><h3>Favourites</h3><strong id="totalFavourites">0</strong></div><div class="panel stat"><h3>Opens recorded</h3><strong id="totalClicks">0</strong></div><div class="panel stat"><h3>Subjects organised</h3><strong id="totalSubjects">0</strong></div></div>
-<div class="panel" style="margin:18px 0"><strong>Library status</strong><p id="libraryStatus" class="muted">Everything is up to date.</p><div class="actions"><span class="badge">Archived: <b id="archivedCount">0</b></span><span class="badge">Recycle bin: <b id="deletedCount">0</b></span></div></div>
-<div class="grid grid2" style="align-items:start">
-<aside class="panel"><h2>Add a resource</h2><p class="muted">Save the direct page you actually use, not a generic search result.</p>
-<label for="subjectInput">Subject</label><select id="subjectInput"><option value="">Choose subject</option><option>Maths</option><option>English</option><option>English Language</option><option>English Literature</option><option>Biology</option><option>Chemistry</option><option>Physics</option><option>Combined Science</option><option>History</option><option>Geography</option><option>Business</option><option>IT / Digital IT</option><option>Computer Science</option><option>Religious Studies</option></select>
-<label for="titleInput">Resource title</label><input id="titleInput" placeholder="e.g. AQA Atomic Structure questions">
-<label for="urlInput">Direct provider link</label><input id="urlInput" type="url" placeholder="https://…">
-<label for="tagInput">Topic / tag</label><input id="tagInput" placeholder="e.g. Atomic structure">
-<label for="priorityInput">Priority</label><select id="priorityInput"><option>High</option><option selected>Medium</option><option>Low</option></select>
-<label for="ratingInput">Your usefulness rating</label><select id="ratingInput"><option value="1">1 / 5</option><option value="2">2 / 5</option><option value="3" selected>3 / 5</option><option value="4">4 / 5</option><option value="5">5 / 5</option></select>
-<label for="noteInput">Notes</label><textarea id="noteInput" placeholder="Why you saved it, the course/tier it matches, or where to start."></textarea>
-<button id="addResourceBtn" class="btn" type="button" style="width:100%">＋ Save resource</button>
-<hr><h3>Library tools</h3><div class="actions" style="display:grid"><button id="openSubjectBtn" class="btn secondary" type="button">Open selected subject links</button><button id="exportBtn" class="btn secondary" type="button">Export library backup</button><button id="importBtn" class="btn secondary" type="button">Import library backup</button><button id="archiveBtn" class="btn warning" type="button">View archive</button><button id="recycleBinBtn" class="btn danger" type="button">Recycle bin</button><button id="clearLibraryBtn" class="btn danger" type="button">Clear library</button><button id="toggleTabMode" class="btn secondary" type="button">New tab mode</button><button id="resetFiltersBtn" class="btn secondary" type="button">Reset filters</button></div><input id="importFile" type="file" accept=".json,application/json" hidden>
-</aside>
-<section class="panel" style="margin-bottom:16px"><div class="gco-section-head"><div><span class="gco-kicker">FIND WHAT YOU SAVED</span><h2>Search your library</h2><p>Click a resource link to preview it inside ONTRACK where supported.</p></div></div>
-<div class="toolbar"><input id="searchInput" type="search" placeholder="Search title, subject, topic or provider"><select id="subjectFilter"><option>All Subjects</option><option>Maths</option><option>English</option><option>English Language</option><option>English Literature</option><option>Biology</option><option>Chemistry</option><option>Physics</option><option>Combined Science</option><option>History</option><option>Geography</option><option>Business</option><option>IT / Digital IT</option><option>Computer Science</option></select><select id="sortSelect"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="alphabetical">A–Z</option><option value="mostOpened">Most opened</option><option value="recentlyEdited">Recently edited</option><option value="favourites">Favourites first</option><option value="rating">Highest rated</option><option value="priority">Highest priority</option></select></div>
-<div id="resultsText" class="muted" style="margin-bottom:14px">0 resources</div><div id="resourceGrid" class="grid"></div></section>
-<section class="panel"><h2>Use resources with your timetable</h2><p class="muted">Open a session in your weekly timetable to attach saved links to that exact subject and topic. Personal links stay in this library if you detach them from a session.</p><a class="btn" href="timetable.html">Open my timetable →</a></section>
-</div>
-</main><footer>GCSE ONTRACK · Your links, your topics, your timetable.</footer></div>
-<script src="storage.js"></script><script src="resources.js"></script><script src="js/ontrack-resource-workspace.js"></script><script src="js/ontrack-shell.js"></script>
-</body></html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f6f5f1">
+  <title>Resource Centre | GCSE ONTRACK</title>
+  <meta name="description" content="Save useful GCSE learning resources, organise them by subject and topic, and connect them to your study sessions.">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="css/ontrack-overhaul.css">
+  <link rel="stylesheet" href="css/resource-centre.css">
+</head>
+<body>
+  <div class="container rc-page">
+    <main id="resourceCentreApp" class="rc-workspace">
+      <header class="rc-page-heading">
+        <div class="rc-heading-copy">
+          <span class="rc-kicker">YOUR LEARNING LIBRARY</span>
+          <h1>Resource Centre</h1>
+          <p>Keep the videos, practice and notes you trust in one place. Connect each resource to the study session where you need it.</p>
+        </div>
+        <button id="rcAddResourceButton" class="rc-button rc-button-primary" type="button">＋ Add resource</button>
+      </header>
+
+      <section class="rc-overview" aria-label="Resource library overview">
+        <div class="rc-overview-item">
+          <span>Active resources</span>
+          <strong id="rcActiveCount">0</strong>
+        </div>
+        <div class="rc-overview-item">
+          <span>Linked resources</span>
+          <strong id="rcLinkedCount">0</strong>
+        </div>
+        <div class="rc-overview-item">
+          <span>Favourites</span>
+          <strong id="rcFavouriteCount">0</strong>
+        </div>
+      </section>
+
+      <section class="rc-library" aria-labelledby="rcLibraryHeading">
+        <div class="rc-library-heading">
+          <div>
+            <span class="rc-kicker">FIND WHAT YOU NEED</span>
+            <h2 id="rcLibraryHeading">Your library</h2>
+          </div>
+          <div class="rc-library-tools">
+            <button id="rcExportButton" class="rc-text-button" type="button">Export library</button>
+            <button id="rcImportButton" class="rc-text-button" type="button">Import backup</button>
+            <input id="rcImportFile" type="file" accept="application/json,.json" hidden>
+          </div>
+        </div>
+
+        <nav class="rc-view-tabs" aria-label="Resource library views">
+          <button type="button" data-rc-view="active" class="is-active" aria-pressed="true">Library</button>
+          <button type="button" data-rc-view="archive" aria-pressed="false">Archive <span id="rcArchiveCount">0</span></button>
+          <button type="button" data-rc-view="bin" aria-pressed="false">Recycle bin <span id="rcBinCount">0</span></button>
+        </nav>
+
+        <div class="rc-filters">
+          <label class="rc-search-field">
+            <span class="sr-only">Search resources</span>
+            <span class="rc-search-icon" aria-hidden="true">⌕</span>
+            <input id="rcSearch" type="search" placeholder="Search by title, subject or topic">
+          </label>
+          <label>
+            <span class="sr-only">Filter by subject</span>
+            <select id="rcSubjectFilter">
+              <option value="all">All subjects</option>
+              <option>Maths</option>
+              <option>English Language</option>
+              <option>English Literature</option>
+              <option>Biology</option>
+              <option>Chemistry</option>
+              <option>Physics</option>
+              <option>Combined Science</option>
+              <option>History</option>
+              <option>Business</option>
+              <option>IT / Digital IT</option>
+              <option>Geography</option>
+              <option>Computer Science</option>
+              <option>Religious Studies</option>
+              <option>General</option>
+            </select>
+          </label>
+          <label>
+            <span class="sr-only">Filter by resource type</span>
+            <select id="rcTypeFilter">
+              <option value="all">All resource types</option>
+              <option>Video lesson</option>
+              <option>Flashcards</option>
+              <option>Practice questions</option>
+              <option>Past paper</option>
+              <option>Notes &amp; guide</option>
+              <option>Learning platform</option>
+              <option>Website</option>
+              <option>Other</option>
+            </select>
+          </label>
+          <label>
+            <span class="sr-only">Filter by priority</span>
+            <select id="rcPriorityFilter">
+              <option value="all">All priorities</option>
+              <option>High</option>
+              <option>Medium</option>
+              <option>Low</option>
+            </select>
+          </label>
+          <button id="rcResetFilters" class="rc-reset-button" type="button">Reset</button>
+        </div>
+
+        <div class="rc-results-line">
+          <p id="rcResultSummary" aria-live="polite">0 resources</p>
+          <p id="rcStatus" role="status" aria-live="polite"></p>
+        </div>
+        <div id="rcResourceGrid" class="rc-resource-grid"></div>
+        <section id="rcEmptyState" class="rc-empty-state" hidden>
+          <div class="rc-empty-mark" aria-hidden="true">＋</div>
+          <h2>Start building your library</h2>
+          <p>Add a resource link. ONTRACK will suggest its subject, topic and type, then let you check the details.</p>
+          <button id="rcEmptyAddButton" class="rc-button rc-button-primary" type="button">Add your first resource</button>
+        </section>
+      </section>
+
+      <section class="rc-library-note">
+        <div>
+          <strong>Designed to work with your timetable</strong>
+          <p>Link a saved resource to one or more study sessions. It will then be available with the matching work in your timetable.</p>
+        </div>
+        <a href="timetable.html">Open timetable <span aria-hidden="true">→</span></a>
+      </section>
+    </main>
+    <div id="rcDialogHost"></div>
+    <footer class="rc-footer">GCSE ONTRACK <span>·</span> Keep your best learning resources close to the work.</footer>
+  </div>
+
+  <script src="storage.js"></script>
+  <script src="js/resource-centre-core.js"></script>
+  <script src="js/ontrack-resource-centre.js"></script>
+  <script src="js/ontrack-shell.js"></script>
+</body>
+</html>
