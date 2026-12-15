@@ -1,0 +1,60 @@
+/* GCSE ONTRACK — coordinated, mobile-first workflow refinements. */
+.gco-legacy-planner{display:none!important}
+.gco-coordinated-planner{margin:18px 0 24px;padding:clamp(16px,3vw,28px);background:#fff;border:1px solid #e7e3da;border-radius:18px;box-shadow:0 8px 28px #2527200a}
+.gco-coordinated-heading{max-width:760px;margin-bottom:22px}
+.gco-coordinated-heading h2{margin:.25rem 0 .5rem;font-size:clamp(1.35rem,3vw,1.8rem)}
+.gco-coordinated-heading p,.gco-planner-step>p,.gco-muted{color:#66685f;line-height:1.55}
+.gco-planner-step{padding:18px 0;border-top:1px solid #e7e3da}
+.gco-planner-step h3{margin:0 0 6px;font-size:1.1rem}
+.gco-choice-row{display:flex;flex-wrap:wrap;gap:12px 22px;margin:14px 0}
+.gco-choice-row label{display:flex;align-items:center;gap:8px;font-weight:650}
+.gco-subject-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:9px;margin:14px 0}
+.gco-subject-choice{display:flex;align-items:center;gap:9px;min-height:46px;padding:10px 12px;border:1px solid #e7e3da;border-radius:11px;background:#faf9f6;font-weight:650}
+.gco-subject-choice input,.gco-choice-row input{accent-color:#9b7627;width:17px;height:17px;flex:0 0 auto}
+.gco-course-settings{display:grid;gap:12px;margin-top:12px}
+.gco-course-card{padding:15px;border:1px solid #e7e3da;border-radius:13px;background:#fbfaf7;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;min-width:0}
+.gco-course-card-heading{grid-column:1/-1;display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
+.gco-course-card-heading h4{margin:0;font-size:1rem}
+.gco-course-card-heading span,.gco-course-note{font-size:.85rem;color:#6a6b62}
+.gco-field{display:flex;flex-direction:column;gap:6px;min-width:0;font-size:.88rem;font-weight:650}
+.gco-field input,.gco-field select,.gco-field textarea,.gco-slot-row input,.gco-slot-row select{width:100%;min-width:0;min-height:42px;border:1px solid #d9d4c8;border-radius:9px;background:#fff;padding:9px 10px;color:#252720;font:inherit;font-weight:450}
+.gco-topic-field,.gco-course-note,.gco-spec-link{grid-column:1/-1}
+.gco-topic-field[hidden]{display:none}
+.gco-spec-link{color:#755718;font-weight:700;font-size:.88rem}
+.gco-exam-date{grid-column:1/-1;max-width:290px}
+.gco-step-heading{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
+.gco-study-slots{display:grid;gap:9px;margin-top:12px}
+.gco-slot-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.8fr) minmax(0,.6fr) auto;gap:9px;align-items:end;padding:12px;background:#fbfaf7;border:1px solid #e7e3da;border-radius:12px}
+.gco-slot-row label{display:grid;gap:6px;font-size:.84rem;font-weight:650}
+.gco-remove-slot{white-space:nowrap}
+.gco-planner-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px}
+.gco-planner-message{margin:0;color:#62645c;line-height:1.45;font-size:.9rem}
+.gco-planner-message.is-error{color:#a13d35;font-weight:700}
+.gco-planner-preview{margin-top:24px;padding-top:20px;border-top:1px solid #e7e3da}
+.gco-planner-preview h3{margin:0 0 7px}
+.gco-preview-list{display:grid;gap:8px;margin:14px 0}
+.gco-preview-session{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:12px;border:1px solid #e7e3da;border-radius:10px;background:#fbfaf7}
+.gco-preview-session strong{font-size:.93rem;line-height:1.4}
+.gco-preview-session span{font-size:.85rem;color:#66685f;white-space:nowrap;text-align:right}
+.gco-session-focus{outline:3px solid #b58a2d;outline-offset:3px}
+.gco-completed-edit-note{padding:9px 11px;border-radius:8px;background:#f7f1e4;color:#71520e;font-size:.86rem}
+.gco-evidence-strength{margin:10px 0 0;padding:9px 11px;border-left:3px solid #b58a2d;background:#f8f6f0;color:#55574f;font-size:.83rem;line-height:1.5}
+@media(max-width:700px){
+ .gco-coordinated-planner{padding:15px;border-radius:14px}
+ .gco-course-card{grid-template-columns:1fr;padding:12px}
+ .gco-slot-row{grid-template-columns:1fr 1fr;align-items:stretch}
+ .gco-slot-row label:first-child{grid-column:1/-1}
+ .gco-remove-slot{grid-column:1/-1;width:100%}
+ .gco-preview-session{display:grid;gap:5px}
+ .gco-preview-session span{text-align:left;white-space:normal}
+ .gco-step-heading .btn{width:100%}
+}
+.gco-rotation-choice{display:flex;align-items:flex-start;gap:9px;margin:14px 0 6px;font-weight:700;line-height:1.45}
+.gco-rotation-choice input{flex:0 0 auto;width:17px;height:17px;margin-top:2px;accent-color:#9b7627}
+.gco-evidence-history-note{margin:10px 0;padding:10px 12px;border-left:3px solid #b58a2d;background:#f8f6f0;color:#55574f;font-size:.85rem;line-height:1.5}
+.gco-safe-session-editor{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px;padding:14px;border:1px solid #e7e3da;border-radius:12px;background:#fbfaf7}
+.gco-safe-editor-field{display:grid;gap:5px;min-width:0;font-size:.86rem;font-weight:650}
+.gco-safe-editor-field input,.gco-safe-editor-field select{width:100%;min-width:0;min-height:42px;padding:8px;border:1px solid #d9d4c8;border-radius:8px;background:#fff;font:inherit;font-weight:450}
+.gco-safe-editor-message,.gco-safe-editor-actions{grid-column:1/-1;margin:0}
+.gco-safe-editor-actions{display:flex;gap:8px;flex-wrap:wrap}
+@media(max-width:700px){.gco-safe-session-editor{grid-template-columns:1fr}.gco-safe-editor-actions>*{flex:1 1 140px}}

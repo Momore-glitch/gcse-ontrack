@@ -14,6 +14,7 @@
   const PRODUCT_PAGES = new Set([
     "index.html", "plan.html", "timetable.html", "progress.html", "resources.html", "mission.html"
   ]);
+  const CORE_PAGES = new Set(["index.html", "plan.html", "timetable.html", "progress.html"]);
 
   const currentPage = () => {
     const last = location.pathname.split("/").filter(Boolean).pop() || "index.html";
@@ -35,17 +36,14 @@
     const nav = document.createElement("nav");
     nav.className = "gco-main-nav";
     nav.setAttribute("aria-label", "Main navigation");
-
     const brand = makeLink("index.html", "GCSE ONTRACK", current);
     brand.className = "gco-brand-link";
     brand.setAttribute("aria-label", "GCSE ONTRACK home");
     nav.appendChild(brand);
-
     const primary = document.createElement("div");
     primary.className = "gco-nav-primary";
     PRIMARY_LINKS.forEach(([href, label]) => primary.appendChild(makeLink(href, label, current)));
     nav.appendChild(primary);
-
     const more = document.createElement("details");
     more.className = "gco-nav-more";
     const isMorePage = MORE_LINKS.some(([href]) => href === current);
@@ -54,7 +52,6 @@
     summary.textContent = "More";
     if (isMorePage) summary.setAttribute("aria-current", "true");
     more.appendChild(summary);
-
     const menu = document.createElement("div");
     menu.className = "gco-nav-menu";
     MORE_LINKS.forEach(([href, label]) => menu.appendChild(makeLink(href, label, current)));
@@ -111,11 +108,52 @@
     }
   }
 
+  function installStudyActivity(doc, current) {
+    if (!CORE_PAGES.has(current) || doc.getElementById("gcoStudyActivityScript")) return;
+    const css = doc.createElement("link");
+    css.rel = "stylesheet";
+    css.href = "css/ontrack-study-activity.css";
+    css.dataset.gcoStudyActivityCss = "true";
+    doc.head.appendChild(css);
+    const core = doc.createElement("script");
+    core.id = "gcoStudyActivityCoreScript";
+    core.src = "js/ontrack-study-activity-core.js";
+    core.async = false;
+    doc.body.appendChild(core);
+    const script = doc.createElement("script");
+    script.id = "gcoStudyActivityScript";
+    script.src = "js/ontrack-study-activity.js";
+    script.async = false;
+    doc.body.appendChild(script);
+  }
+
+  function installResourceSessionLinks(doc, current) {
+    if (current !== "timetable.html" || doc.getElementById("gcoResourceSessionLinksScript")) return;
+    const script = doc.createElement("script");
+    script.id = "gcoResourceSessionLinksScript";
+    script.src = "js/ontrack-resource-session-links.js";
+    script.async = false;
+    doc.body.appendChild(script);
+  }
+
+  function installCoordinatedRelease(doc, current) {
+    if (!CORE_PAGES.has(current) || doc.getElementById("gcoCoordinatedReleaseScript")) return;
+    const css = doc.createElement("link");
+    css.rel = "stylesheet";
+    css.href = "css/ontrack-coordinated-release.css";
+    css.dataset.gcoCoordinatedReleaseCss = "true";
+    doc.head.appendChild(css);
+    const script = doc.createElement("script");
+    script.id = "gcoCoordinatedReleaseScript";
+    script.src = "js/ontrack-coordinated-release.js";
+    script.async = false;
+    doc.body.appendChild(script);
+  }
+
   function install() {
     const doc = document;
     const current = currentPage();
     installSharedStyles(doc);
-
     const nav = buildNavigation(current);
     const oldNavs = [...doc.querySelectorAll("nav")].filter(old => !old.classList.contains("gco-mobile-dock"));
     if (oldNavs.length) {
@@ -125,11 +163,13 @@
       const host = doc.querySelector(".container") || doc.body;
       host.insertBefore(nav, host.firstChild);
     }
-
     doc.body.classList.add("gco-app");
     doc.body.dataset.gcoPage = current.replace(/\.html$/i, "");
     installProductExperience(window, current);
     installCoreWorkspaceExperience(doc, current);
+    installCoordinatedRelease(doc, current);
+    installStudyActivity(doc, current);
+    installResourceSessionLinks(doc, current);
   }
 
   if (document.readyState === "loading") {
