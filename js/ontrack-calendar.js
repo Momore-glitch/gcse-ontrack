@@ -1,6 +1,6 @@
 /* GCSE ONTRACK — responsive, date-aware study calendar.
- * Keeps the existing planner model and older session cards as a detail layer.
- * Calendar edits are explicit, touch-friendly and conflict-checked.
+ * Full-day calendar: 00:00–24:00, aligned with Planner time validation.
+ * Keeps the shared planner model and older session cards as a detail layer.
  */
 (function (root, factory) {
   "use strict";
@@ -15,11 +15,10 @@
   "use strict";
   const KEY = "gcoStudyPlanner_v1";
   const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-  const START_HOUR = 6;
+  const START_HOUR = 0;
   const END_HOUR = 24;
   const PIXELS_PER_MINUTE = 1.5;
   const MINUTES_VISIBLE = (END_HOUR - START_HOUR) * 60 * PIXELS_PER_MINUTE;
-  const DURATIONS = [15, 20, 25, 30, 40, 45, 50, 60, 75, 90, 120];
 
   function localISO(date) {
     const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
@@ -56,7 +55,11 @@
     const day = DAYS[date.getDay()];
     return (Array.isArray(sessions) ? sessions : []).filter(session => {
       if (!session) return false;
-      return session.date ? session.date === iso : session.day === day;
+      if (session.date) return session.date === iso;
+      // A weekly template may be waiting for its next occurrence after a
+      // previously completed or missed date. Do not render it before then.
+      if (session.nextOccurrenceDate && iso < session.nextOccurrenceDate) return false;
+      return session.day === day;
     }).sort((a, b) => (Number(a.startMinutes) || 0) - (Number(b.startMinutes) || 0));
   }
   function findConflict(sessions, date, start, duration, exceptId = "") {
@@ -64,7 +67,9 @@
     const iso = localISO(date);
     return (Array.isArray(sessions) ? sessions : []).find(session => {
       if (!session || session.id === exceptId) return false;
-      const sameDate = session.date ? session.date === iso : session.day === day;
+      let sameDate = false;
+      if (session.date) sameDate = session.date === iso;
+      else sameDate = session.day === day && (!session.nextOccurrenceDate || iso >= session.nextOccurrenceDate);
       if (!sameDate) return false;
       return overlaps(start, duration, Number(session.startMinutes) || 0, Number(session.durationMinutes) || 25);
     }) || null;
@@ -95,7 +100,7 @@
         return value && typeof value === "object" && !Array.isArray(value)
           ? { ...value, sessions: Array.isArray(value.sessions) ? value.sessions : [] }
           : { sessions: [], subjects: [] };
-      } catch (_) { return { sessions: [], subjects: [] }; }
+      } catch (_) { return null; }
     };
     const saveModel = model => {
       try {
@@ -129,7 +134,7 @@
 
     const dayStrip = el("div", "gco-calendar-day-strip");
     const grid = el("div", "gco-calendar-grid");
-    const note = el("p", "gco-calendar-help", "Select a session to edit its date, time or duration. On a phone, use the Day view or swipe across the week.");
+    const note = el("p", "gco-calendar-help", "The calendar shows the full day, from 00:00 to 24:00. Select a session to open its controls. On a phone, use Day view or swipe across the week.");
     panel.replaceChildren(toolbar, dayStrip, grid, note);
 
     function move(direction) {
@@ -159,7 +164,7 @@
         .find(item => item.dataset.sessionId === String(sessionId));
       if (!card) return;
       const edit = [...card.querySelectorAll("button")].find(item => /edit \/ move|reschedule \/ edit/i.test(item.textContent || ""));
-      if (edit) edit.click();
+      if (edit && !edit.disabled) edit.click();
     }
     function makeEvent(session, date) {
       const start = Number(session.startMinutes) || 0;
@@ -225,7 +230,8 @@
           line.style.top = `${hour * 60 * PIXELS_PER_MINUTE}px`;
           timeline.appendChild(line);
         }
-        sessionsForDate(loadModel().sessions, date).forEach(session => {
+        const sessions = sessionsForDate(loadModel()?.sessions || [], date);
+        sessions.forEach(session => {
           const start = Number(session.startMinutes) || 0;
           const finish = start + (Number(session.durationMinutes) || 25);
           if (start >= END_HOUR * 60 || finish <= START_HOUR * 60) return;
@@ -234,7 +240,8 @@
         column.append(heading, timeline);
         grid.appendChild(column);
       });
-      if (!visibleDates.some(date => sessionsForDate(loadModel().sessions, date).length)) {
+      const hasItems = visibleDates.some(date => sessionsForDate(loadModel()?.sessions || [], date).length > 0);
+      if (!hasItems) {
         const empty = el("div", "gco-calendar-empty");
         empty.append(el("strong", "", "No study sessions in this view"), el("p", "", "Add a session for this date or use your planner to choose a subject and topic."));
         grid.appendChild(empty);
@@ -250,8 +257,6 @@
     const addForm = $("manualSessionForm");
     if (addForm && dateField) {
       addForm.addEventListener("submit", event => {
-        // The base planner handler handles persistence; this listener is a
-        // validation guard so the date cannot be omitted or set in the past.
         const date = parseISO(dateField.value);
         if (!date || localISO(date) < localISO(new Date())) {
           event.preventDefault();
@@ -263,5 +268,5 @@
     root.GCOCalendar = Object.freeze({ weekDates, sessionsForDate, findConflict, render });
   }
 
-  return Object.freeze({ localISO, parseISO, addDays, mondayOf, weekDates, overlaps, sessionsForDate, findConflict, install });
+  return Object.freeze({ localISO, parseISO, addDays, mondayOf, weekDates, overlaps, sessionsForDate, findConflict, startHour: START_HOUR, endHour: END_HOUR, install });
 });

@@ -1,0 +1,56 @@
+/* GCSE ONTRACK — tracked study sessions and progress record. */
+.gco-study-activity{display:grid;gap:7px;margin:10px 0 4px;padding:12px 13px;border:1px solid #e7e0d2;border-radius:12px;background:#fffdf8}
+.gco-study-activity>strong{font-size:.88rem;color:#252720}
+.gco-study-activity-detail{margin:0;color:#5e6059;font-size:.82rem;line-height:1.4;font-variant-numeric:tabular-nums}
+.gco-study-activity-controls{display:flex;gap:8px;flex-wrap:wrap}
+.gco-study-activity-button{min-height:40px;min-width:170px}
+.gco-study-activity-status{margin:0;color:#66685f;font-size:.77rem;line-height:1.4}
+.gco-rc-session-links{margin:11px 0;padding:10px 12px;border:1px solid #e7e0d2;border-radius:11px;background:#fffdf8}
+.gco-rc-session-links>summary{cursor:pointer;min-height:36px;display:flex;align-items:center;font-size:.85rem;font-weight:800;color:#5d4a21}
+.gco-rc-session-resource-list{display:grid;gap:8px;padding-top:8px}
+.gco-rc-session-resource{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 0;border-top:1px solid #eee9df}
+.gco-rc-session-resource-info{display:grid;gap:3px;min-width:0}
+.gco-rc-session-resource-info strong{font-size:.85rem;overflow-wrap:anywhere}
+.gco-rc-session-resource-info span,.gco-rc-unavailable{font-size:.75rem;color:#696a63}
+.gco-rc-session-resource-actions{display:flex;gap:6px;flex-wrap:wrap;flex-shrink:0}
+.gco-study-dashboard{margin:20px 0 22px;padding:clamp(16px,3vw,24px);border:1px solid #e7e1d5;border-radius:17px;background:#fffefa;box-shadow:0 8px 26px rgba(37,39,32,.035)}
+.gco-study-dashboard-head{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;margin-bottom:17px}
+.gco-study-dashboard-head h2{margin:3px 0 6px;font-size:clamp(1.2rem,2.5vw,1.5rem);letter-spacing:-.02em}
+.gco-study-dashboard-head p{max-width:670px;margin:0;color:#66685f;font-size:.88rem;line-height:1.55}
+.gco-study-dashboard-head .btn{flex-shrink:0}
+.gco-study-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.gco-study-metrics article{display:grid;gap:5px;min-width:0;padding:14px 13px;border:1px solid #ebe5d9;border-radius:12px;background:#faf9f5}
+.gco-study-metrics article span{font-size:.78rem;color:#686960;font-weight:650;line-height:1.35}
+.gco-study-metrics article strong{font-size:1.55rem;line-height:1.1;color:#252720;font-variant-numeric:tabular-nums}
+.gco-study-metrics article small{font-size:.72rem;color:#78796f;line-height:1.35}
+.gco-study-subjects{margin-top:20px}
+.gco-study-subject-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.gco-study-subject-head h3{margin:0;font-size:1rem}
+.gco-study-subject-head p{margin:0;color:#707168;font-size:.78rem}
+#gcoStudySubjectRows{display:grid;gap:12px}
+.gco-study-subject-row{display:grid;gap:6px}
+.gco-study-subject-top{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+.gco-study-subject-top strong{font-size:.87rem}
+.gco-study-subject-top span{font-size:.76rem;color:#686960;text-align:right;font-variant-numeric:tabular-nums}
+.gco-study-bar{height:7px;overflow:hidden;border-radius:999px;background:#eeeae1}
+.gco-study-bar span{display:block;height:100%;border-radius:999px;background:#b58a2d}
+.gco-study-empty{margin:0;padding:13px;border:1px dashed #ded8cc;border-radius:10px;color:#72736c;font-size:.85rem}
+.gco-study-evidence-note{margin:18px 0 0;padding:12px 14px;border-left:3px solid #b58a2d;background:#f8f6f0;color:#5d5e56;font-size:.81rem;line-height:1.55}
+.gco-study-evidence-note strong{color:#34362f}
+.gco-study-dashboard[hidden]{display:none!important}
+@media(max-width:760px){
+ .gco-study-dashboard-head{display:grid;gap:12px}
+ .gco-study-dashboard-head .btn{width:100%}
+ .gco-study-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .gco-study-metrics article{padding:12px 11px}
+ .gco-study-metrics article strong{font-size:1.4rem}
+ .gco-rc-session-resource{display:grid;align-items:start}
+ .gco-rc-session-resource-actions>*{flex:1 1 auto}
+ .gco-study-subject-top{display:grid;gap:2px}
+ .gco-study-subject-top span{text-align:left}
+}
+@media(prefers-reduced-motion:reduce){.gco-study-dashboard *,.gco-study-activity *{transition:none!important;scroll-behavior:auto!important}}
+
+/* The Resource Centre is now the single place to manage personal session links. */
+.gco-session-library{display:none!important}
+.gco-study-activity[hidden],.gco-rc-session-links[hidden]{display:none!important}
