@@ -444,7 +444,11 @@
       if (saveResources(rows)) {
         removeOldDialog();
         state.view = "active";
-        showNotice(existing ? "Resource updated. Its links to timetable sessions have been kept." : "Resource saved to your library.");
+        render();
+        const visible = matchesFilters(record);
+        showNotice(existing
+          ? (visible ? "Resource updated. Its links to timetable sessions have been kept." : "Resource updated. Your current filters hide it; adjust the filters to view it.")
+          : (visible ? "Resource saved to your library." : "Resource saved. Your current filters hide it; adjust the filters to view it."));
       }
     });
     const cancel = action("Cancel", "rc-button rc-button-quiet", removeOldDialog);
@@ -558,19 +562,25 @@
       const parsed = JSON.parse(await file.text());
       const incoming = Array.isArray(parsed) ? parsed : parsed.resources;
       if (!Array.isArray(incoming) || incoming.length > 500) throw new Error("Choose a valid GCSE ONTRACK resource-library backup.");
-      const known = new Set(state.resources.map(item => item.url).filter(Boolean));
-      const rows = [...state.resources];
-      let added = 0;
-      incoming.forEach(raw => {
-        const normalized = Core.normaliseResource(raw, { idFactory: () => `res_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}` });
-        if (!normalized.url || !normalized.title || known.has(normalized.url)) return;
-        normalized.id = typeof window.uid === "function" ? window.uid("res") : `res_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
-        rows.push(normalized);
-        known.add(normalized.url);
-        added += 1;
+      const prepared = Core.prepareLibraryImport(incoming, state.resources, {
+        idFactory: () => typeof window.uid === "function" ? window.uid("res") : `res_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`
       });
-      if (!added) throw new Error("No new valid resources were found. Existing resources were left unchanged.");
-      if (saveResources(rows)) showNotice(`${added} resource${added === 1 ? "" : "s"} imported. Existing links and records were kept.`);
+      const { resources, counts } = prepared;
+      if (!counts.added) {
+        const reasons = [];
+        if (counts.duplicates) reasons.push(`${counts.duplicates} duplicate`);
+        if (counts.irrelevant) reasons.push(`${counts.irrelevant} unrelated or unsuitable`);
+        if (counts.invalid) reasons.push(`${counts.invalid} invalid`);
+        showNotice(`Nothing new was imported${reasons.length ? `: ${reasons.join(", ")}` : ". Existing resources were left unchanged."}.`);
+        return;
+      }
+      if (saveResources([...state.resources, ...resources])) {
+        const skipped = [];
+        if (counts.duplicates) skipped.push(`${counts.duplicates} duplicate`);
+        if (counts.irrelevant) skipped.push(`${counts.irrelevant} unrelated or unsuitable`);
+        if (counts.invalid) skipped.push(`${counts.invalid} invalid`);
+        showNotice(`Imported ${counts.added} resource${counts.added === 1 ? "" : "s"}${skipped.length ? `; skipped ${skipped.join(", ")}` : ""}. Existing links and records were kept.`);
+      }
     } catch (error) {
       showNotice(error.message || "The backup could not be imported.", true);
     } finally {

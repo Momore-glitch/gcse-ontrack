@@ -568,7 +568,9 @@
       const type = subjectType(session.subject);
       const balancing = (type === "science" || type === "chemistry") && isBalancingTopic(session.topic);
 
-      renderGuide(card, session, board);
+      // The current Timetable intentionally presents resources, not revision
+      // instructions. Clear any old guide markup without replacing it.
+      card.querySelectorAll(".session-steps").forEach(node => node.remove());
 
       if (balancing) {
         const resourceKey = [session.id, session.topic, board].join("|");

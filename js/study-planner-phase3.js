@@ -460,16 +460,54 @@
     ];
   }
 
-  function timedSteps(subject, topic, board, duration) {
-    const tasks = topicTasks(subject, topic, board);
+  function allocateTimedTasks(tasks, duration) {
     const total = Math.max(5, Number(duration) || 25);
-    if (total < 12) return [`${total} min — ${tasks[0]} Then answer one quick retrieval question and check it.`];
+    const safeTasks = Array.isArray(tasks) && tasks.length ? tasks : ["Retrieve the key idea, complete one focused application and check your answer."];
+    if (total < 12) return [`${total} min — ${safeTasks[0]} Then answer one quick retrieval question and check it.`];
     const weights = total < 20 ? [0.45, 0.55] : [0.18, 0.27, 0.35, 0.20];
-    const selected = total < 20 ? [tasks[0], tasks[2]] : tasks;
+    const selected = total < 20 ? [safeTasks[0], safeTasks[2] || safeTasks[safeTasks.length - 1]] : safeTasks.slice(0, 4);
     const times = weights.map(weight => Math.floor(total * weight));
     let remaining = total - times.reduce((sum, value) => sum + value, 0);
     for (let i = 0; remaining > 0; i = (i + 1) % times.length) { times[i] += 1; remaining -= 1; }
     return selected.map((task, index) => `${times[index]} min — ${task}`);
+  }
+
+  function timedSteps(subject, topic, board, duration) {
+    return allocateTimedTasks(topicTasks(subject, topic, board), duration);
+  }
+
+  function studyStepsForSession(session = {}) {
+    const subject = clean(session.subject, 60) || "GCSE";
+    const topic = clean(session.topic || session.title, 120) || "your selected topic";
+    const board = clean(session.examBoard || readModel()?.subjects.find(item => item.name === subject)?.examBoard, 40);
+    const base = topicTasks(subject, topic, board);
+    const boardNote = board ? ` Keep the wording and assessment style aligned to ${board}.` : " Check the exact wording against your course specification.";
+    const type = ["fundamentals", "guided-application", "exam-practice"].includes(session.sessionType) ? session.sessionType : "retrieval";
+    let tasks = base;
+
+    if (type === "fundamentals") {
+      tasks = [
+        `Identify the prerequisite definition, fact or method you need before studying ${topic}.`,
+        `Rebuild the core idea using the subject-specific explanation: ${base[0]}`,
+        `Complete one scaffolded task before attempting it independently: ${base[2]}`,
+        `Correct the missing step or misconception and check it again: ${base[3]}`
+      ];
+    } else if (type === "guided-application") {
+      tasks = [
+        base[0],
+        `Follow one worked example or model response on ${topic}. Explain why each step or point is used.`,
+        base[2],
+        `Mark the attempt, correct the first error and explain how to improve it: ${base[3]}`
+      ];
+    } else if (type === "exam-practice") {
+      tasks = [
+        base[0],
+        `Read the question's command word and mark allocation. Plan the knowledge or method needed for ${topic}.${boardNote}`,
+        `${base[2]} Treat the task as timed exam practice and answer the exact question set.`,
+        `Mark against the relevant current mark scheme or teacher feedback. Record each lost-mark reason and redo the weakest part.${boardNote}`
+      ];
+    }
+    return allocateTimedTasks(tasks, session.durationMinutes);
   }
 
   const AQA_TOPIC_PAGES = {
@@ -626,6 +664,20 @@
     return node;
   }
 
+  function resourceIdentity(raw) {
+    try {
+      const url = new URL(String(raw || "").trim());
+      if (!["https:", "http:"].includes(url.protocol) || !url.hostname || url.username || url.password) return "";
+      url.hostname = url.hostname.toLowerCase().replace(/^www\./, "");
+      url.hash = "";
+      const tracking = /^(utm_.+|fbclid|gclid|dclid|mc_cid|mc_eid|igshid|ref_src|ref_url|_hsenc|_hsmi|mkt_tok|vero_id|si|feature|source|share|ref|_ga|trk|campaign)$/i;
+      [...url.searchParams.keys()].forEach(key => { if (tracking.test(key)) url.searchParams.delete(key); });
+      url.searchParams.sort();
+      if (url.pathname.length > 1) url.pathname = url.pathname.replace(/\/+$/, "");
+      return url.href;
+    } catch (_) { return ""; }
+  }
+
   function addRecommendedToLibrary(item, session, button) {
     if (typeof window.getCollection !== "function" || typeof window.setCollection !== "function") {
       button.textContent = "Open Resource Library to save";
@@ -633,7 +685,17 @@
     }
     try {
       const resources = window.getCollection("resources");
-      const existing = resources.find(row => row && row.url === item.url && !row.deleted);
+      if (!Array.isArray(resources)) throw new Error("The saved Resource Centre library could not be read safely.");
+      const identity = resourceIdentity(item?.url);
+      if (!identity) throw new Error("The recommended link is not a valid web address.");
+      // A matching URL is a duplicate even when its existing record is archived
+      // or in the recycle bin. Never create a second record to bypass that state.
+      const existing = resources.find(row => row && resourceIdentity(row.url) === identity);
+      if (existing?.deleted || existing?.archived) {
+        button.textContent = existing.deleted ? "Already in Recycle Bin" : "Already in Archive";
+        button.disabled = true;
+        return;
+      }
       const tag = clean(session.topic, 100);
       if (existing) {
         const tags = String(existing.tag || "").split(";").map(value => value.trim()).filter(Boolean);
@@ -650,7 +712,7 @@
           id: typeof window.uid === "function" ? window.uid("res") : makeId("res"),
           shortId: Math.random().toString(36).slice(2, 8).toUpperCase(),
           title: `${session.subject}: ${session.topic} — ${item.role}`.slice(0, 140),
-          url: item.url,
+          url: identity,
           subject: session.subject || "General",
           tag: tag || "GCSE revision",
           note: `Recommended for ${session.subject}: ${session.topic}. Resource type: ${item.role}. Match: ${item.match}. Exam board: ${session.examBoard || "not set"}. Check the exact qualification and topic before using the material.`,
@@ -667,6 +729,15 @@
       button.textContent = "Could not save — try Resource Library";
     }
   }
+
+  // Shared, read-only catalogue access for the calendar's contextual session drawer.
+  // The recommendations are produced by the same subject/topic/board matcher
+  // used by the legacy session cards, so the two timetable views stay aligned.
+  window.GCOTopicResourceCatalog = Object.freeze({
+    getForSession: session => topicResources(session),
+    getStudySteps: session => studyStepsForSession(session),
+    saveToLibrary: (item, session, button) => addRecommendedToLibrary(item, session, button)
+  });
 
   function appendTopicResources(card, session) {
     const data = topicResources(session);
@@ -719,20 +790,15 @@
       session.examBoard = subjectSettings ? (subjectSettings.examBoard || "") : (session.examBoard || "");
       const renderKey = [session.id, session.durationMinutes, session.subject, session.topic, session.examBoard].join("|");
       if (card.dataset.phase3Key === renderKey) return;
-      const steps = timedSteps(session.subject, session.topic, session.examBoard, session.durationMinutes);
+      const steps = studyStepsForSession(session);
       if (JSON.stringify(session.steps || []) !== JSON.stringify(steps)) {
         session.steps = steps;
         changed = true;
       }
-      card.querySelectorAll(".session-steps, .session-resources").forEach(node => node.remove());
-      const details = makeElement("details", "session-steps phase3-session-steps");
-      details.appendChild(makeElement("summary", "", "How to study this topic"));
-      details.appendChild(makeElement("p", "phase3-focus-line", `${session.subject} · ${session.topic}${session.examBoard ? ` · ${session.examBoard}` : ""}`));
-      const list = makeElement("ol");
-      steps.forEach(step => list.appendChild(makeElement("li", "", step)));
-      details.appendChild(list);
-      const actions = card.querySelector(".session-actions");
-      if (actions) card.insertBefore(details, actions); else card.appendChild(details);
+      // The visible Timetable is calendar-first. Keep the legacy step data for
+      // compatibility, but do not render the retired instruction accordion.
+      card.querySelectorAll(".session-steps").forEach(node => node.remove());
+      card.querySelectorAll(".session-resources").forEach(node => node.remove());
       appendTopicResources(card, session);
       card.dataset.phase3Key = renderKey;
     });
@@ -919,7 +985,7 @@
   }
 
   if (window.__GCO_PHASE3_TEST_MODE__ === true) {
-    window.GCOPhase3Test = { buildSessions, timedSteps, topicResources };
+    window.GCOPhase3Test = { buildSessions, timedSteps, studyStepsForSession, topicResources };
   }
 
   function install() {

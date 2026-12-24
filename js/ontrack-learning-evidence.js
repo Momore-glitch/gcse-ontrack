@@ -71,7 +71,7 @@
 
   function install(root) {
     const doc = root.document;
-    if (!doc.getElementById("quickActions") || doc.getElementById("gcoLearningEvidence")) return;
+    if ((!doc.getElementById("progressPage") && !doc.getElementById("quickActions")) || doc.getElementById("gcoLearningEvidence")) return;
     const $ = id => doc.getElementById(id);
     const el = (tag, cls, value) => { const x = doc.createElement(tag); if (cls) x.className = cls; if (value !== undefined) x.textContent = String(value); return x; };
     const button = (label, cls, fn) => { const b = el("button", cls || "btn secondary small", label); b.type = "button"; b.addEventListener("click", fn); return b; };

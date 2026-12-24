@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const api = require("../js/ontrack-coordinated-release.js");
+const coursePlanner = require("../js/auto-course-planner.js");
 
 const fixed = new Date(2026, 11, 14, 16, 0, 0);
 const session = (id, values = {}) => ({
@@ -23,6 +24,86 @@ test("weekly learning ignores a stale exam date while exam preparation requires 
   assert.equal(api.examDateForPurpose("exam", "2027-01-20", "2026-12-14"), "2027-01-20");
   assert.throws(() => api.examDateForPurpose("exam", "", "2026-12-14"), /valid exam date/);
   assert.throws(() => api.examDateForPurpose("exam", "2026-12-14", "2026-12-14"), /after today/);
+});
+
+test("subject tab implementation supports arrow and Home/End keyboard navigation", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const source = fs.readFileSync(path.join(__dirname, "..", "js/ontrack-coordinated-release.js"), "utf8");
+  assert.match(source, /event\.key === "ArrowRight"/);
+  assert.match(source, /event\.key === "ArrowLeft"/);
+  assert.match(source, /event\.key === "Home"/);
+  assert.match(source, /event\.key === "End"/);
+  assert.match(source, /next\.focus\(\); next\.click\(\)/);
+});
+
+test("subject tabs generate independently with their own dates and study purpose", () => {
+  const plan = api.prepareSubjectPlans({
+    now: fixed,
+    existingSessions: [],
+    subjectPlans: [
+      { subject: { name: "Biology", examBoard: "AQA", topics: ["Cell structure", "Osmosis"] }, purpose: "weekly", slots: [{ date: "2026-12-15", start: "17:00", duration: 25 }] },
+      { subject: { name: "Chemistry", examBoard: "AQA", examDate: "2027-01-20", topics: ["Atomic structure", "Ionic bonding"] }, purpose: "exam", slots: [{ date: "2026-12-16", start: "18:00", duration: 30 }] }
+    ],
+    idFactory: (subject, index) => `${subject}-${index}`
+  });
+  assert.deepEqual(plan.sessions.map(item => item.subject), ["Biology", "Chemistry"]);
+  assert.deepEqual(plan.sessions.map(item => item.date), ["2026-12-15", "2026-12-16"]);
+  assert.equal(plan.sessions[0].sessionType, "retrieval");
+  assert.equal(plan.sessions[1].sessionType, "exam-practice");
+  assert.equal(plan.sessions[1].examDate, "2027-01-20");
+  assert.deepEqual(plan.subjects.map(item => item.name), ["Biology", "Chemistry"]);
+});
+
+
+
+test("AQA History historic-environment site menu includes the officially announced 2029 sites", () => {
+  assert.deepEqual(api.historySites["2029"], {
+    BA: "Castle Acre Priory",
+    BB: "London around the time of Edward I",
+    BC: "Burghley's Almshouses",
+    BD: "Drury Lane Theatre"
+  });
+  assert.equal(api.historyEnvironmentTopics("2029", "Castle Acre Priory").length, 8);
+  assert.equal(api.historyEnvironmentTopics("2029", "An unannounced site").length, 0);
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const source = fs.readFileSync(path.join(__dirname, "..", "js/ontrack-coordinated-release.js"), "utf8");
+  assert.match(source, /\[\["2027","2027 exams"\],\["2028","2028 exams"\],\["2029","2029 exams"\]\]/);
+});
+
+test("subject-tab planning checks conflicts across different subjects before creating a combined preview", () => {
+  let caught;
+  try {
+    api.prepareSubjectPlans({
+      now: fixed,
+      existingSessions: [],
+      subjectPlans: [
+        { subject: { name: "Biology", topics: ["Cell structure"] }, purpose: "weekly", slots: [{ date: "2026-12-15", start: "17:00", duration: 25 }] },
+        { subject: { name: "Chemistry", topics: ["Ionic bonding"] }, purpose: "weekly", slots: [{ date: "2026-12-15", start: "17:00", duration: 25 }] }
+      ],
+      idFactory: (subject, index) => `${subject}-${index}`
+    });
+  } catch (error) { caught = error; }
+  assert.ok(caught);
+  assert.equal(caught.subject, "Chemistry");
+  assert.match(caught.message, /Time conflict/);
+});
+
+test("subject-tab planning keeps each course exam deadline isolated to that course", () => {
+  const plan = api.prepareSubjectPlans({
+    now: fixed,
+    existingSessions: [],
+    subjectPlans: [
+      { subject: { name: "Biology", topics: ["Cell structure"] }, purpose: "weekly", slots: [{ date: "2026-12-15", start: "17:00", duration: 25 }] },
+      { subject: { name: "Chemistry", examDate: "2026-12-20", topics: ["Ionic bonding"] }, purpose: "exam", slots: [{ date: "2026-12-19", start: "18:00", duration: 25 }] }
+    ],
+    idFactory: (subject, index) => `${subject}-${index}`
+  });
+  assert.equal(plan.sessions[0].subject, "Biology");
+  assert.equal(plan.sessions[0].examDate, "");
+  assert.equal(plan.sessions[1].subject, "Chemistry");
+  assert.equal(plan.sessions[1].examDate, "2026-12-20");
 });
 
 test("Home keeps missed work in front until 30 minutes before the next session", () => {
@@ -206,6 +287,29 @@ test("generated-session cleanup only removes future planned generated records", 
   assert.deepEqual(api.removableGeneratedSessions(records, "2026-12-14").map(item => item.id), ["future-planned"]);
 });
 
+test("Planner refresh only replaces future generated sessions for the selected subjects", () => {
+  const records = [
+    session("chemistry-old", { subject: "Chemistry", topic: "Ionic bonding", source: "generated", date: "2026-12-15" }),
+    session("maths-old", { subject: "Maths", source: "generated", date: "2026-12-15" }),
+    session("biology-old", { subject: "Biology", source: "generated", date: "2026-12-16" }),
+    session("chemistry-linked", { subject: "Chemistry", source: "generated", date: "2026-12-17" }),
+    session("chemistry-manual", { subject: "Chemistry", source: "manual", date: "2026-12-18" }),
+    session("chemistry-done", { subject: "Chemistry", source: "generated", status: "completed", date: "2026-12-19" })
+  ];
+  const protectedIds = new Set(["chemistry-linked"]);
+  assert.deepEqual(
+    api.removableGeneratedSessions(records, fixed, protectedIds, [" chemistry ", "CHEMISTRY"]).map(item => item.id),
+    ["chemistry-old"]
+  );
+  assert.equal(api.countProtectedGeneratedSessions(records, fixed, protectedIds, ["Chemistry"]), 1);
+  assert.deepEqual(api.removableGeneratedSessions(records, fixed, protectedIds, []), []);
+  // Existing callers without a subject scope retain the original all-subject behaviour.
+  assert.deepEqual(
+    api.removableGeneratedSessions(records, fixed, protectedIds).map(item => item.id),
+    ["chemistry-old", "maths-old", "biology-old"]
+  );
+});
+
 test("repeated scored practice informs review priority without rewriting the student's outcome", () => {
   const records = [
     { subject: "Maths", topic: "Algebra", outcome: "practice", score: 3, maxScore: 10, nextReview: "2026-12-16", createdAt: "2026-12-13T12:00:00Z" },
@@ -224,6 +328,49 @@ test("short session guidance always allocates positive minutes and totals the ch
     const minutes = steps.map(value => Number(value.match(/^(\d+)/)?.[1] || 0));
     assert.ok(minutes.every(value => value > 0), `all parts should be positive for ${duration} minutes`);
     assert.equal(minutes.reduce((sum, value) => sum + value, 0), duration);
+  }
+});
+
+test("study guidance changes to match fundamentals, guided application and exam-practice evidence", () => {
+  const foundations = api.sessionSteps(30, "Ionic bonding", "fundamentals").join(" ");
+  const guided = api.sessionSteps(30, "Ionic bonding", "guided-application").join(" ");
+  const exam = api.sessionSteps(30, "Ionic bonding", "exam-practice").join(" ");
+  assert.match(foundations, /prerequisite knowledge|prerequisite definition/i);
+  assert.match(foundations, /scaffolded questions/i);
+  assert.match(guided, /worked example/i);
+  assert.match(guided, /independent exam-style questions/i);
+  assert.match(exam, /command word and marks/i);
+  assert.match(exam, /timed exam-style question/i);
+  assert.notEqual(foundations, guided);
+  assert.notEqual(guided, exam);
+});
+
+test("AQA science whole-course checkpoints are compacted before entering the 120-character session model", () => {
+  const routes = [
+    ["Biology", { tiers: { Biology: "Higher" } }],
+    ["Chemistry", { tiers: { Chemistry: "Higher" } }],
+    ["Physics", { tiers: { Physics: "Higher" } }],
+    ["Combined Science", { combinedScienceVariant: "8464", tiers: { "Combined Science": "Higher" } }]
+  ];
+  for (const [name, prefs] of routes) {
+    const course = coursePlanner.courses[name];
+    const raw = coursePlanner.buildTopicList(name, prefs).concat(api.requiredPracticalsFor(name, "AQA", prefs));
+    const compacted = api.compactCourseTopicEntries(raw);
+    assert.ok(compacted.length > 0, `${name} should retain mapped course checkpoints`);
+    assert.ok(compacted.every(item => item.label.length >= 2 && item.label.length <= 120), `${name} labels must fit session limits`);
+    assert.equal(compacted.length, new Set(compacted.map(item => item.label.toLowerCase())).size, `${name} labels must be unique`);
+    const result = api.prepareSubjectPlans({
+      now: fixed,
+      existingSessions: [],
+      subjectPlans: [{
+        subject: { name, examBoard: "AQA", topics: compacted.map(item => item.label) },
+        purpose: "weekly",
+        slots: [{ date: "2026-12-15", start: "18:00", duration: 25 }]
+      }],
+      idFactory: (subject, index) => `${subject}-${index}`
+    });
+    assert.equal(result.sessions.length, 1, `${name} whole-course mode should generate without a length error`);
+    assert.ok(compacted.some(item => item.detail.length > item.label.length), `${name} should retain full checkpoint detail separately`);
   }
 });
 
@@ -395,10 +542,11 @@ test("specific-topic parsing rejects overlong, duplicate and markup entries with
   assert.throws(() => api.parseSpecificTopicEntries(" ; ", "Maths"), /at least one specific topic/);
 });
 
-test("AQA History historic-environment tasks use the selected British depth-study period", () => {
-  const site = api.historySites["2029"].BC;
-  assert.equal(site, "Burghley's Almshouses");
-  const topics = api.historyEnvironmentTopics("2029", site);
+test("AQA History historic-environment tasks use only officially published 2027, 2028 and 2029 sites", () => {
+  assert.deepEqual(Object.keys(api.historySites).sort(), ["2027", "2028", "2029"]);
+  const site = api.historySites["2028"].BC;
+  assert.equal(site, "Kenilworth Castle");
+  const topics = api.historyEnvironmentTopics("2028", site);
   assert.equal(topics.length, 8);
   assert.ok(topics.some(topic => /geographical setting/.test(topic)));
   assert.ok(topics.some(topic => /original purpose, function/.test(topic)));
@@ -411,11 +559,16 @@ test("AQA History historic-environment tasks use the selected British depth-stud
   for (const [year, option, periodPattern] of [
     ["2027", "BA", /Norman England/],
     ["2028", "BB", /Medieval England/],
-    ["2029", "BD", /Restoration England/]
+    ["2028", "BD", /Restoration England/]
   ]) {
     const periodTasks = api.historyEnvironmentTopics(year, api.historySites[year][option]);
     [1, 2, 4, 5, 6].forEach(index => assert.match(periodTasks[index], periodPattern));
   }
+  const site2029 = api.historySites["2029"].BC;
+  assert.equal(site2029, "Burghley's Almshouses");
+  const topics2029 = api.historyEnvironmentTopics("2029", site2029);
+  assert.equal(topics2029.length, 8);
+  assert.ok(topics2029.every(topic => topic.includes("2029") && topic.includes(site2029)));
   assert.deepEqual(api.historyEnvironmentTopics("2029", "Kenilworth Castle"), []);
 });
 

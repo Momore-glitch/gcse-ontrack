@@ -33,6 +33,21 @@ test("a past-paper PDF is categorised as a past paper while an ordinary revision
   assert.equal(notes.resourceType, "Notes & guide");
 });
 
+test("expanded course topic inference recognises common mapped GCSE areas", () => {
+  const cases = [
+    ["https://example.org/physics-particle-model", "AQA GCSE Physics particle model lesson", "Physics", "Particle model"],
+    ["https://example.org/christmas-carol", "AQA English Literature A Christmas Carol revision", "English Literature", "A Christmas Carol"],
+    ["https://example.org/business-market-research", "Edexcel GCSE Business market research worksheet", "Business", "Market research"],
+    ["https://example.org/norman-england", "AQA GCSE History Norman England revision", "History", "Norman England"],
+    ["https://example.org/it-user-interface", "BTEC Digital Information Technology user interfaces", "IT / Digital IT", "User interfaces"]
+  ];
+  for (const [url, title, subject, topic] of cases) {
+    const result = Core.analyseResource(url, title);
+    assert.equal(result.subject, subject, title);
+    assert.equal(result.topic, topic, title);
+  }
+});
+
 test("unknown links remain editable general resources instead of receiving an invented topic", () => {
   const result = Core.analyseResource("https://example.org/learning/something-new", "A useful resource");
   assert.equal(result.subject, "General");
@@ -83,4 +98,60 @@ test("the Resource Centre link dialog recognises and removes inherited reschedul
   const selected = ["older-b", "missed-b", "unrelated"] ;
   assert.ok(Core.sessionLinkIds(replacement).some(id => selected.includes(id)));
   assert.deepEqual(Core.setSessionAssociated(selected, replacement, false), ["unrelated"]);
+});
+
+
+test("Combined Science and unambiguous GCSE topic links receive appropriate subject and topic suggestions", () => {
+  const combined = Core.analyseResource("https://example.org/aqa-gcse-combined-science-ionic-bonding", "AQA GCSE Combined Science ionic bonding lesson");
+  assert.equal(combined.subject, "Combined Science");
+  assert.equal(combined.topic, "Bonding and structure");
+  assert.equal(combined.confidence, "high");
+
+  const history = Core.analyseResource("https://example.org/germany-1890-1945", "Germany 1890–1945: democracy and dictatorship revision");
+  assert.equal(history.subject, "History");
+  assert.equal(history.topic, "Germany 1890–1945");
+
+  const maths = Core.analyseResource("https://example.org/standard-form", "GCSE standard form lesson");
+  assert.equal(maths.subject, "Maths");
+  assert.equal(maths.topic, "Standard form");
+});
+
+test("resource-library imports canonicalise tracking variants and reject duplicates across active, archived and deleted records", () => {
+  const prepared = Core.prepareLibraryImport([
+    { title: "GCSE Biology cells", url: "https://www.example.org/biology-cells/?utm_source=backup#top" },
+    { title: "GCSE Biology cells duplicate", url: "https://example.org/biology-cells" },
+    { title: "Duplicate deleted GCSE record", url: "https://www.example.net/old/?utm_campaign=backup" },
+    { title: "GCSE Chemistry revision", url: "https://www.cognito.org/chemistry" }
+  ], [
+    { id: "archived-1", url: "https://example.org/biology-cells", archived: true },
+    { id: "deleted-1", url: "https://example.net/old", deleted: true }
+  ], { idFactory: (_raw, index) => `import-${index}` });
+  assert.equal(prepared.counts.added, 1);
+  assert.equal(prepared.counts.duplicates, 3);
+  assert.equal(prepared.resources[0].url, "https://cognito.org/chemistry");
+  assert.equal(prepared.resources[0].id, "import-0");
+});
+
+test("resource-library imports reject unrelated, blocked and malformed URLs but keep verifiable academic pages", () => {
+  const prepared = Core.prepareLibraryImport([
+    { title: "Watch my random social clip", url: "https://www.tiktok.com/@someone/video/123" },
+    { title: "Our company services", url: "https://example.org/services" },
+    { title: "Unsafe URL", url: "javascript:alert(1)" },
+    { title: "AQA GCSE Chemistry ionic bonding lesson", url: "https://example.org/chemistry/ionic-bonding" },
+    { title: "BBC news story", url: "https://www.bbc.co.uk/news" },
+    { title: "BBC Bitesize Chemistry", url: "https://www.bbc.co.uk/bitesize/guides/chemistry" }
+  ], [], { idFactory: (_raw, index) => `accepted-${index}` });
+  assert.equal(prepared.counts.added, 2);
+  assert.equal(prepared.counts.irrelevant, 3);
+  assert.equal(prepared.counts.invalid, 1);
+  assert.deepEqual(prepared.resources.map(item => item.title), ["AQA GCSE Chemistry ionic bonding lesson", "BBC Bitesize Chemistry"]);
+});
+
+test("resource URL canonicalisation removes sharing metadata but preserves meaningful query parameters", () => {
+  assert.equal(
+    Core.normalizedResourceUrl("https://www.youtube.com/watch?v=abc&si=sharetoken&utm_source=email#start"),
+    "https://youtube.com/watch?v=abc"
+  );
+  assert.equal(Core.resourceRelevance("https://t.co/abc", "GCSE revision notes").ok, false);
+  assert.equal(Core.resourceRelevance("https://example.org/random-page", "A random page").ok, false);
 });

@@ -54,6 +54,18 @@
   ]);
 
   const TOPIC_RULES = [
+    ["Standard form", /\b(standard form|standard index form)\b/],
+    ["Indices and powers", /\b(indices|index laws|laws of indices|negative indices|fractional indices|powers and roots)\b/],
+    ["Fractions", /\b(fractions?|recurring decimals?)\b/],
+    ["Bounds and accuracy", /\b(bounds|upper bound|lower bound|error intervals|limits of accuracy)\b/],
+    ["Surds", /\b(surds?)\b/],
+    ["Percentages", /\b(percentages?|percentage change|reverse percentages?|compound interest)\b/],
+    ["Graphs", /\b(straight.line graphs?|quadratic graphs?|cubic graphs?|reciprocal graphs?|gradients?|intercepts?)\b/],
+    ["Transformations", /\b(reflections?|rotations?|translations?|enlargements?|transformations?)\b/],
+    ["Vectors", /\b(vectors?)\b/],
+    ["Pythagoras", /\b(pythagoras|pythagorean theorem)\b/],
+    ["Area and volume", /\b(surface area|volume of|area of a|circumference|perimeter)\b/],
+    ["Statistics", /\b(statistics|cumulative frequency|box plots?|histograms?|sampling|averages|median|interquartile range)\b/],
     ["Sequences", /\b(sequences?|nth term|arithmetic sequence)\b/],
     ["Algebraic fractions", /\b(algebraic fractions?)\b/],
     ["Quadratic equations", /\b(quadratic(?:s| equations?)?)\b/],
@@ -64,6 +76,7 @@
     ["Trigonometry", /\b(trigonometry|trigonometric|sine rule|cosine rule)\b/],
     ["Circle theorems", /\b(circle theorems?|tangent)\b/],
     ["Cell structure", /\b(cell structure|animal cells?|plant cells?|microscope|eukaryotic|prokaryotic)\b/],
+    ["Organisation", /\b(organisation|digestive system|enzymes?|heart|blood vessels|plant tissues|organ systems)\b/],
     ["Osmosis and transport", /\b(osmosis|diffusion|active transport)\b/],
     ["Cell division", /\b(mitosis|meiosis|cell division)\b/],
     ["Infection and response", /\b(infection|pathogen|vaccination|antibiotic|immune system)\b/],
@@ -72,22 +85,31 @@
     ["Inheritance and variation", /\b(inheritance|genetic|genes?|alleles?|punnett|variation|evolution)\b/],
     ["Ecology", /\b(ecology|ecosystem|food chain|biodiversity|quadrats?|sampling)\b/],
     ["Atomic structure", /\b(atomic structure|isotopes?|electron shells?|protons?|neutrons?)\b/],
+    ["Periodic table", /\b(periodic table|group 1|group 7|group 0|halogens?|alkali metals?)\b/],
     ["Bonding and structure", /\b(ionic bonding|covalent bonding|metallic bonding|bonding|giant structure)\b/],
     ["Quantitative chemistry", /\b(moles?|concentration|relative formula mass|atom economy)\b/],
     ["Rates of reaction", /\b(rates? of reaction|collision theory|catalyst)\b/],
     ["Chemical changes", /\b(acids?|neutralisation|electrolysis|reactivity series|salts?)\b/],
     ["Organic chemistry", /\b(organic chemistry|alkanes?|alkenes?|polymers?|crude oil)\b/],
+    ["Chemical analysis", /\b(chromatography|gas tests?|flame tests?|chemical analysis|purity|formulations?)\b/],
+    ["Chemistry of the atmosphere", /\b(atmosphere|greenhouse gases?|climate change|air pollution)\b/],
+    ["Using resources", /\b(using resources|potable water|life cycle assessment|life-cycle assessment|sustainable resources)\b/],
     ["Energy changes", /\b(energy changes|exothermic|endothermic|reaction profile)\b/],
     ["Forces", /\b(forces?|newton.s laws?|momentum|resultant force|stopping distance)\b/],
     ["Energy", /\b(energy stores?|energy transfers?|efficiency|power|work done)\b/],
     ["Electricity", /\b(electricity|circuits?|current|potential difference|resistance|ohm.s law)\b/],
     ["Waves", /\b(waves?|frequency|wavelength|refraction|reflection|sound waves?|electromagnetic spectrum)\b/],
+    ["Particle model", /\b(particle model|density|specific heat capacity|internal energy|gas pressure|changes of state)\b/],
+    ["Space physics", /\b(space physics|solar system|life cycle of stars|red.shift|orbital motion)\b/],
     ["Magnetism and electromagnetism", /\b(magnetism|electromagnet|motor effect|generator effect|transformer)\b/],
     ["Atomic structure and radiation", /\b(radioactivity|nuclear|half.life|alpha particle|beta particle|gamma)\b/],
     ["Macbeth", /\b(macbeth|shakespeare)\b/],
     ["Romeo and Juliet", /\b(romeo and juliet)\b/],
     ["An Inspector Calls", /\b(an inspector calls|inspector calls|priestley)\b/],
     ["Blood Brothers", /\b(blood brothers|willy russell)\b/],
+    ["A Christmas Carol", /\b(a christmas carol|scrooge|marley|stave [1-5])\b/],
+    ["Jekyll and Hyde", /\b(jekyll and hyde|strange case of dr jekyll)\b/],
+    ["Great Expectations", /\b(great expectations|pip|miss havisham)\b/],
     ["Power and Conflict poetry", /\b(power and conflict|ozymandias|exposure|remains|bayonet charge)\b/],
     ["Love and Relationships poetry", /\b(love and relationships|when we two parted|love.s philosophy|neutral tones)\b/],
     ["Language analysis", /\b(language analysis|paper 1 question 2|question 2|writer.s methods|language features)\b/],
@@ -96,23 +118,30 @@
     ["Germany 1890–1945", /\b(germany|weimar|nazi|hitler|reichstag|hyperinflation|appeasement)\b/],
     ["Conflict and tension 1918–1939", /\b(conflict and tension|versailles|league of nations|munich|manchuria|abyssinia)\b/],
     ["Elizabethan England", /\b(elizabethan|spanish armada|kenilworth|elizabeth i|mary queen of scots)\b/],
-    ["Health and the People", /\b(health and the people|black death|public health|penicillin|vaccination history)\b/],
-    ["Marketing", /\b(marketing|market research|segmentation|promotion|marketing mix|4ps)\b/],
+    ["Health and the People", /\b(health and the people|black death|public health|penicillin|vaccination history|nhs|national health service)\b/],
+    ["Norman England", /\b(normans?|norman england|1066|battle of hastings|harrying of the north)\b/],
+    ["Market research", /\b(market research|primary research|secondary research|market mapping)\b/],
+    ["Marketing", /\b(marketing|segmentation|promotion|marketing mix|4ps|market segmentation)\b/],
     ["Finance", /\b(cash flow|break.even|revenue|costs?|profit|budgets?|financial)\b/],
     ["Business operations", /\b(operations|production|quality assurance|customer service|stock control)\b/],
     ["Human resources", /\b(human resources|recruitment|training|motivation|organisational structure)\b/],
-    ["Digital systems", /\b(digital systems|data security|cybersecurity|networks?|database|spreadsheet|digital information technology)\b/]
+    ["Enterprise and business growth", /\b(enterprise|business growth|business aims|business objectives|sources of finance)\b/],
+    ["User interfaces", /\b(user interfaces?|ui design|interface design|wireframes?|accessibility features)\b/],
+    ["Data protection and cyber security", /\b(data protection|cyber security|cybersecurity|phishing|malware|encryption|gdpr)\b/],
+    ["Digital systems", /\b(digital systems|data security|networks?|database|spreadsheet|digital information technology)\b/],
+    ["Geographical hazards", /\b(tectonic hazards?|weather hazards?|earthquakes?|volcanoes?|tropical storms?)\b/],
+    ["Urban issues", /\b(urban issues?|urbanisation|urban change|urban regeneration)\b/]
   ];
 
   const SUBJECT_RULES = [
     ["English Literature", /\b(english literature|macbeth|romeo and juliet|inspector calls|blood brothers|poetry anthology|power and conflict|love and relationships|jekyll|christmas carol|great expectations|frankenstein|sign of four|animal farm)\b/],
     ["English Language", /\b(english language|language paper|paper 1|paper 2|language analysis|creative writing|transactional writing|unseen text)\b/],
     ["Combined Science", /\b(combined science|trilogy|synergy|8464|8465)\b/],
-    ["Biology", /\b(biology|cell biology|organisms|bioenergetics|homeostasis|inheritance|ecology|infection and response)\b/],
-    ["Chemistry", /\b(chemistry|chemical changes|atomic structure|bonding|quantitative chemistry|organic chemistry|rates of reaction)\b/],
-    ["Physics", /\b(physics|forces|energy|electricity|waves|magnetism|radioactivity|particle model)\b/],
-    ["Maths", /\b(maths|mathematics|algebra|sequences|quadratic|trigonometry|probability|geometry|ratio|statistics)\b/],
-    ["History", /\b(history|weimar|nazi|elizabethan|health and the people|conflict and tension|versailles|armada)\b/],
+    ["Biology", /\b(biology|cell biology|organisms|bioenergetics|homeostasis|inheritance|ecology|infection and response|osmosis|diffusion|mitosis|meiosis)\b/],
+    ["Chemistry", /\b(chemistry|chemical changes|atomic structure|bonding|quantitative chemistry|organic chemistry|rates of reaction|ionic bonding|covalent bonding|electrolysis)\b/],
+    ["Physics", /\b(physics|forces|energy|electricity|waves|magnetism|radioactivity|particle model|electromagnetic spectrum)\b/],
+    ["Maths", /\b(maths|mathematics|algebra|sequences|quadratic|trigonometry|probability|geometry|ratio|statistics|standard form|surds|circle theorems?|simultaneous equations?|indices|bounds|percentages?)\b/],
+    ["History", /\b(history|germany|german history|weimar|nazi|elizabethan|health and the people|conflict and tension|versailles|armada|norman england|battle of hastings|1066|william the conqueror)\b/],
     ["Business", /\b(business|marketing|cash flow|break.even|stakeholders|enterprise|operations|human resources)\b/],
     ["IT / Digital IT", /\b(digital it|digital information technology|information technology|data security|database|spreadsheet|cybersecurity|web design)\b/],
     ["Geography", /\b(geography|tectonic|weather hazards|rivers|coasts|urban issues|ecosystems|resource management)\b/],
@@ -153,6 +182,124 @@
     const rootPath = parsed.pathname === "/" || parsed.pathname === "";
     const simpleQuery = !parsed.search || parsed.search === "?";
     return rootPath && simpleQuery && GENERAL_PLATFORMS.some(domain => domainMatches(host, domain));
+  }
+
+
+
+  const BLOCKED_RESOURCE_DOMAINS = Object.freeze([
+    "facebook.com", "instagram.com", "tiktok.com", "snapchat.com", "x.com", "twitter.com",
+    "threads.net", "bsky.app", "tumblr.com", "reddit.com", "discord.com", "discord.gg",
+    "pinterest.com", "netflix.com", "primevideo.com", "disneyplus.com", "twitch.tv",
+    "roblox.com", "epicgames.com", "steampowered.com", "steamcommunity.com", "minecraft.net",
+    "fortnite.com", "amazon.co.uk", "amazon.com", "ebay.co.uk", "ebay.com", "temu.com",
+    "shein.com", "aliexpress.com", "bit.ly", "tinyurl.com", "t.co", "goo.gl", "linktr.ee",
+    "tiny.cc", "t.ly", "rebrand.ly", "shorturl.at", "ow.ly", "buff.ly", "is.gd",
+    "pornhub.com", "xvideos.com", "xnxx.com", "xhamster.com", "redtube.com", "youporn.com",
+    "tube8.com", "spankbang.com", "onlyfans.com", "bet365.com", "pokerstars.com", "casino.com",
+    "williamhill.com", "888casino.com", "draftkings.com"
+  ]);
+  const VERIFIED_RESOURCE_DOMAINS = Object.freeze([
+    "cognito.org", "cognitoedu.org", "senecalearning.com", "physicsandmathstutor.com",
+    "savemyexams.com", "mathsgenie.co.uk", "drfrostmaths.com", "quizlet.com", "knowt.com",
+    "ankiweb.net", "khanacademy.org", "oaknational.ac.uk", "educake.co.uk", "examqa.com",
+    "corbettmaths.com", "isaacphysics.org", "freesciencelessons.co.uk", "primrosekitten.com",
+    "tutor2u.net", "revisionworld.com", "gcsepod.com", "exampro.co.uk", "aqa.org.uk",
+    "ocr.org.uk", "qualifications.pearson.com", "eduqas.co.uk", "wjec.co.uk",
+    "physicsclassroom.com", "chemguide.co.uk", "desmos.com", "geogebra.org", "mathsbot.com"
+  ]);
+  const ACADEMIC_RESOURCE_TERMS = Object.freeze([
+    "gcse", "gcses", "ks3", "exam", "exams", "revision", "specification", "past paper",
+    "mark scheme", "lesson", "worksheet", "practice questions", "flashcards", "study guide",
+    "tutorial", "revision quiz", "exam questions", "test yourself", "curriculum", "syllabus",
+    "textbook", "course materials", "learning resources", "education resources", "worked examples"
+  ]);
+  const TOPIC_RESOURCE_TERMS = Object.freeze([
+    "macbeth", "ionic bonding", "covalent bonding", "cell structure", "algebraic fractions",
+    "circle theorems", "simultaneous equations", "quadratic equations", "trigonometry",
+    "probability", "electricity", "forces and motion", "photosynthesis", "osmosis",
+    "rates of reaction", "electrolysis", "marketing mix", "market research", "germany 1890",
+    "elizabethan england", "health and the people", "power and conflict", "digital information technology"
+  ]);
+
+  function normalizedResourceUrl(value) {
+    try {
+      const url = new URL(String(value || "").trim());
+      if (!["http:", "https:"].includes(url.protocol) || !url.hostname || url.username || url.password) return "";
+      url.hostname = url.hostname.toLowerCase().replace(/^www\./, "");
+      url.hash = "";
+      for (const key of [...url.searchParams.keys()]) {
+        if (/^(utm_.+|fbclid|gclid|dclid|mc_cid|mc_eid|igshid|ref_src|ref_url|_hsenc|_hsmi|mkt_tok|vero_id|si|feature|source|share|ref|_ga|trk|campaign)$/i.test(key)) url.searchParams.delete(key);
+      }
+      url.searchParams.sort();
+      if (url.pathname.length > 1) url.pathname = url.pathname.replace(/\/+$/, "");
+      return url.href;
+    } catch (_) { return ""; }
+  }
+
+  function resourceRelevance(value, title = "") {
+    const url = normalizedResourceUrl(value);
+    if (!url) return { ok: false, reason: "invalid-url", message: "The imported link is not a valid web address." };
+    const host = hostOf(url);
+    const domainMatches = domain => host === domain || host.endsWith(`.${domain}`);
+    if (BLOCKED_RESOURCE_DOMAINS.some(domainMatches)) {
+      return { ok: false, reason: "blocked-site", message: "This website is not suitable for the GCSE Resource Centre." };
+    }
+    let parsed;
+    try { parsed = new URL(url); } catch (_) { return { ok: false, reason: "invalid-url", message: "The imported link is not a valid web address." }; }
+    const path = parsed.pathname.toLowerCase();
+    const isBbc = domainMatches("bbc.co.uk") || domainMatches("bbc.com");
+    const isBbcBitesize = isBbc && /\/bitesize(?:\/|$)/.test(path);
+    if (isBbc && !isBbcBitesize) {
+      return { ok: false, reason: "not-clearly-educational", message: "Only BBC Bitesize pages are accepted as GCSE learning resources." };
+    }
+    const isGovEducation = domainMatches("gov.uk") && /\/(education|schools|school|gcse|exams|qualifications|national-curriculum)(?:\/|$)/.test(path);
+    if (domainMatches("gov.uk") && !isGovEducation) {
+      return { ok: false, reason: "not-clearly-educational", message: "This GOV.UK page is not clearly a GCSE education resource." };
+    }
+    const generalHome = (path === "/" || path === "") && !parsed.search && GENERAL_PLATFORMS.some(domainMatches);
+    if (generalHome || isBbcBitesize || isGovEducation || VERIFIED_RESOURCE_DOMAINS.some(domainMatches)) {
+      return { ok: true, reason: "verified-education-provider", message: "Recognised learning or exam-resource provider." };
+    }
+    const context = `${url} ${clean(title, 180)}`.toLowerCase();
+    const matchesTerm = term => new RegExp(`\\b${term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\\s+/g, "\\s+")}\\b`, "i").test(context);
+    if (ACADEMIC_RESOURCE_TERMS.some(matchesTerm) || TOPIC_RESOURCE_TERMS.some(matchesTerm)) {
+      return { ok: true, reason: "academic-context", message: "The link or title contains clear GCSE learning or exam context." };
+    }
+    return { ok: false, reason: "not-clearly-educational", message: "The link does not clearly identify a GCSE learning resource. Import a direct lesson, topic page or practice resource instead." };
+  }
+
+  function prepareLibraryImport(incoming, existing, options = {}) {
+    const sourceRows = Array.isArray(incoming) ? incoming : [];
+    const currentRows = Array.isArray(existing) ? existing : [];
+    const knownUrls = new Set(currentRows.map(item => normalizedResourceUrl(item?.url)).filter(Boolean));
+    const knownIds = new Set(currentRows.map(item => String(item?.id || "")).filter(Boolean));
+    const resources = [];
+    const counts = { added: 0, duplicates: 0, irrelevant: 0, invalid: 0 };
+    for (const raw of sourceRows) {
+      if (!raw || typeof raw !== "object" || Array.isArray(raw)) { counts.invalid += 1; continue; }
+      const safe = safeUrl(raw.url);
+      const canonical = normalizedResourceUrl(safe);
+      if (!safe || !canonical) { counts.invalid += 1; continue; }
+      if (knownUrls.has(canonical)) { counts.duplicates += 1; continue; }
+      const normalized = normaliseResource({ ...raw, url: canonical });
+      if (!normalized.title) { counts.invalid += 1; continue; }
+      const relevance = resourceRelevance(canonical, normalized.title);
+      if (!relevance.ok) { counts.irrelevant += 1; continue; }
+      let id = typeof options.idFactory === "function" ? String(options.idFactory(raw, counts.added) || "") : "";
+      if (!id || knownIds.has(id)) {
+        const stem = `import_${Date.now().toString(36)}_${counts.added.toString(36)}`;
+        id = stem;
+        let suffix = 1;
+        while (knownIds.has(id)) id = `${stem}_${suffix++}`;
+      }
+      normalized.id = id;
+      normalized.url = canonical;
+      resources.push(normalized);
+      knownUrls.add(canonical);
+      knownIds.add(id);
+      counts.added += 1;
+    }
+    return { resources, counts };
   }
 
   function readableUrlText(url) {
@@ -220,15 +367,17 @@
     for (const [topic, pattern] of TOPIC_RULES) {
       if (pattern.test(normalized)) {
         const relevant = {
-          "Maths": ["Sequences", "Algebraic fractions", "Quadratic equations", "Simultaneous equations", "Inequalities", "Ratio and proportion", "Probability", "Trigonometry", "Circle theorems"],
-          "Biology": ["Cell structure", "Osmosis and transport", "Cell division", "Infection and response", "Bioenergetics", "Homeostasis", "Inheritance and variation", "Ecology"],
-          "Chemistry": ["Atomic structure", "Bonding and structure", "Quantitative chemistry", "Rates of reaction", "Chemical changes", "Organic chemistry", "Energy changes"],
-          "Physics": ["Forces", "Energy", "Electricity", "Waves", "Magnetism and electromagnetism", "Atomic structure and radiation"],
+          "Maths": ["Standard form", "Indices and powers", "Fractions", "Bounds and accuracy", "Surds", "Percentages", "Graphs", "Transformations", "Vectors", "Pythagoras", "Area and volume", "Statistics", "Sequences", "Algebraic fractions", "Quadratic equations", "Simultaneous equations", "Inequalities", "Ratio and proportion", "Probability", "Trigonometry", "Circle theorems"],
+          "Biology": ["Cell structure", "Organisation", "Osmosis and transport", "Cell division", "Infection and response", "Bioenergetics", "Homeostasis", "Inheritance and variation", "Ecology"],
+          "Chemistry": ["Atomic structure", "Periodic table", "Bonding and structure", "Quantitative chemistry", "Rates of reaction", "Chemical changes", "Organic chemistry", "Chemical analysis", "Chemistry of the atmosphere", "Using resources", "Energy changes"],
+          "Physics": ["Forces", "Energy", "Electricity", "Waves", "Particle model", "Space physics", "Magnetism and electromagnetism", "Atomic structure and radiation"],
+          "Combined Science": ["Cell structure", "Organisation", "Osmosis and transport", "Cell division", "Infection and response", "Bioenergetics", "Homeostasis", "Inheritance and variation", "Ecology", "Atomic structure", "Periodic table", "Bonding and structure", "Quantitative chemistry", "Rates of reaction", "Chemical changes", "Organic chemistry", "Chemical analysis", "Chemistry of the atmosphere", "Using resources", "Energy changes", "Forces", "Energy", "Electricity", "Waves", "Particle model", "Magnetism and electromagnetism", "Atomic structure and radiation"],
           "English Language": ["Language analysis", "Creative writing", "Transactional writing"],
-          "English Literature": ["Macbeth", "Romeo and Juliet", "An Inspector Calls", "Blood Brothers", "Power and Conflict poetry", "Love and Relationships poetry"],
-          "History": ["Germany 1890–1945", "Conflict and tension 1918–1939", "Elizabethan England", "Health and the People"],
-          "Business": ["Marketing", "Finance", "Business operations", "Human resources"],
-          "IT / Digital IT": ["Digital systems"]
+          "English Literature": ["Macbeth", "Romeo and Juliet", "An Inspector Calls", "Blood Brothers", "A Christmas Carol", "Jekyll and Hyde", "Great Expectations", "Power and Conflict poetry", "Love and Relationships poetry"],
+          "History": ["Germany 1890–1945", "Conflict and tension 1918–1939", "Elizabethan England", "Health and the People", "Norman England"],
+          "Business": ["Marketing", "Finance", "Business operations", "Human resources", "Enterprise and business growth", "Market research"],
+          "IT / Digital IT": ["Digital systems", "User interfaces", "Data protection and cyber security"],
+          "Geography": ["Geographical hazards", "Urban issues"]
         }[subject] || [];
         if (relevant.includes(topic)) return topic;
       }
@@ -357,7 +506,8 @@
   return Object.freeze({
     SUBJECTS, TYPES, SUBJECT_COLOURS, TYPE_COLOURS, GENERAL_PLATFORMS,
     safeUrl, hostOf, isGeneralPlatformHomepage, classifyType, classifySubject,
-    classifyTopic, analyseResource, normaliseResource, setSessionLinked,
+    classifyTopic, analyseResource, normaliseResource, normalizedResourceUrl,
+    resourceRelevance, prepareLibraryImport, setSessionLinked,
     sessionLinkIds, linkedSessionsForResource, setSessionAssociated, clean
   });
 });

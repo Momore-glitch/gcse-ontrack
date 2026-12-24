@@ -55,7 +55,8 @@ test("recognised learning and exam providers are accepted", () => {
 
 test("unknown sites require educational evidence in the URL or title, not a category selected in the form", () => {
   assert.equal(Core.resourceRelevance("https://example.org/random-page", "A random page").ok, false);
-  assert.equal(Core.resourceRelevance("https://example.org/random-page", "GCSE revision worksheet").ok, true);
+  assert.equal(Core.resourceRelevance("https://example.org/random-page", "GCSE revision worksheet").ok, false);
+  assert.equal(Core.resourceRelevance("https://example.org/biology-lesson", "GCSE Biology lesson").ok, true);
   assert.equal(Core.resourceRelevance("https://example.org/video", "A useful clip", "Biology", "Cell structure").ok, false);
   assert.equal(Core.resourceRelevance("https://example.org/biology-cell-structure", "Biology cell structure lesson").ok, true);
 });
@@ -177,18 +178,95 @@ test("homepage uses the 30-minute attention handover and removes storage/export 
   assert.match(ui, /pickHomepageAction\(model\.sessions, new Date\(\), 30\)/);
   assert.match(ui, /\$\(\"\.gco-home-trust\"\)\?\.remove\(\)/);
   assert.match(ui, /function refreshHomeSummary/);
-  assert.match(ui, /activityCore\?\.currentStreak/);
+  assert.match(ui, /activityCore\?\.weekSeconds/);
 });
 
-test("Planner removes fixed weekly rotation and replacement controls and provides a course topic checkbox picker", () => {
+test("homepage keeps one top-left brand lockup and removes duplicated metric and backup clutter", () => {
+  const home = readProjectFile("index.html");
+  const shell = readProjectFile("js/ontrack-shell.js");
+  const workspace = readProjectFile("js/ontrack-core-workspace.js");
+  assert.match(shell, /assets\/gcse-ontrack-mark\.png/);
+  assert.doesNotMatch(home, /class="gco-home-metrics"|class="gco-home-trust"|id="gcoHomeContext"/);
+  assert.match(workspace, /single top-left logo \+ wordmark lockup/);
+  assert.match(home, /Your week at a glance/);
+});
+
+test("homepage weekly attention metric has an explicit sessions-needing-attention identity", () => {
+  const home = readProjectFile("index.html");
+  const dashboard = readProjectFile("js/ontrack-dashboard.js");
+  const coordinated = readProjectFile("js/ontrack-coordinated-release.js");
+  const refinement = readProjectFile("js/ontrack-feedback-refinement.js");
+  assert.match(home, /id="gcoWeekAttentionCount"[^>]*>[^<]*<\/strong><span>Sessions needing attention/);
+  assert.doesNotMatch(dashboard, /gcoWeekResourceCount/);
+  assert.match(coordinated, /getElementById\("gcoWeekAttentionCount"\)/);
+  assert.match(refinement, /\$\("#gcoWeekAttentionCount"\)/);
+});
+
+test("legacy workspace enhancer no longer wraps hidden planner, calendar or progress interfaces", () => {
+  const workspace = readProjectFile("js/ontrack-core-workspace.js");
+  assert.match(workspace, /if \(page === "index" \|\| page === "index\.html"\) enhanceHome\(doc\)/);
+  assert.doesNotMatch(workspace, /enhancePlanner|enhanceTimetable|enhanceProgress|gco-home-trust/);
+});
+
+test("homepage and calendar copy match automatic achievement and the planner-led schedule workflow", () => {
+  const home = readProjectFile("index.html");
+  const homeActions = readProjectFile("js/home-action-policy.js");
+  const calendar = readProjectFile("js/ontrack-calendar.js");
+  const workspace = readProjectFile("js/ontrack-core-workspace.js");
+  assert.doesNotMatch(home, /add catch-up time|Record activity, paper practice, targets/);
+  assert.match(homeActions, /Session achievement is recorded automatically/);
+  assert.doesNotMatch(homeActions, /mark them complete/i);
+  assert.match(calendar, /Use the Planner to choose a subject, topic and study time/);
+  assert.doesNotMatch(calendar, /Add a session for this date/);
+  assert.match(workspace, /View, move, reschedule and open your planned sessions/);
+});
+
+test("keyboard focus styling removes outward glow without removing a visible focus indicator", () => {
+  const styles = readProjectFile("css/ontrack-feedback-refinement.css");
+  assert.match(styles, /:focus-visible[^}]*outline: 2px solid/);
+  assert.match(styles, /:focus-visible[^}]*box-shadow: none/);
+});
+
+test("timetable refinement no longer contains a dormant Exactly what to do renderer", () => {
+  const ui = readProjectFile("js/study-planner-final-refinement.js");
+  assert.doesNotMatch(ui, /Exactly what to do/);
+  assert.doesNotMatch(ui, /function renderGuide\(/);
+  assert.match(ui, /function renderResources\(/);
+});
+
+
+test("mapped topic menus replace the manual text field while unsupported menus retain a labelled fallback", () => {
+  assert.deepEqual(Core.topicPickerDisplayState("whole", true), {
+    pickerVisible: false, manualInputVisible: false, requiresMenuSelection: false, manualFallback: false
+  });
+  assert.deepEqual(Core.topicPickerDisplayState("specific", true), {
+    pickerVisible: true, manualInputVisible: false, requiresMenuSelection: true, manualFallback: false
+  });
+  assert.deepEqual(Core.topicPickerDisplayState("specific", false), {
+    pickerVisible: true, manualInputVisible: true, requiresMenuSelection: false, manualFallback: true
+  });
   const ui = readProjectFile("js/ontrack-feedback-refinement.js");
-  assert.match(ui, /rotationLabel\?\.remove\(\)/);
-  assert.match(ui, /replacement\.checked = true/);
-  assert.match(ui, /label\.hidden = true/);
+  const coordinator = readProjectFile("js/ontrack-coordinated-release.js");
+  assert.match(ui, /topicField\.hidden = !display\.manualInputVisible/);
+  assert.match(ui, /Choose at least one topic from this subject's verified course list/);
+  assert.match(coordinator, /topicLabel\.hidden = mode !== "specific" \|\| hasVerifiedMenu/);
+});
+
+test("Planner gives every selected subject its own topic, purpose and date-slot tab", () => {
+  const ui = readProjectFile("js/ontrack-feedback-refinement.js");
+  const release = readProjectFile("js/ontrack-coordinated-release.js");
+  assert.match(release, /gco-subject-tab-list/);
+  assert.match(release, /addSubjectChoiceGroup\(card, "What do you need to study\?", "topicMode"/);
+  assert.match(release, /addSubjectChoiceGroup\(card, "How would you like to study this subject\?", "planMode"/);
+  assert.match(release, /gco-subject-slots/);
+  assert.match(release, /prepareSubjectPlans/);
+  assert.match(release, /topicMode: card\.querySelector/);
   assert.match(ui, /Choose the topics for this subject/);
-  assert.match(ui, /checkbox\.type = \"checkbox\"/);
+  assert.match(ui, /checkbox\.type = "checkbox"/);
+  assert.match(ui, /function prepareWholeCourse/);
   assert.match(ui, /compactCourseTopic/);
   assert.match(ui, /has-slot-error/);
+  assert.doesNotMatch(release, /Monday Maths · Tuesday Biology/);
 });
 
 test("Timetable leaves the calendar visible and provides the detail drawer, timer and resource access", () => {
@@ -210,19 +288,25 @@ test("Progress removes exports and old confidence sections while adding evidence
   assert.match(ui, /gcoPracticeScoreChart/);
 });
 
-test("Resource Centre rejects duplicate and irrelevant links and restores visibility filters after a successful save", () => {
+test("Resource Centre rejects duplicates, respects current visibility filters and rerenders the active library", () => {
   const ui = readProjectFile("js/ontrack-feedback-refinement.js");
+  const resourceUi = readProjectFile("js/ontrack-resource-centre.js");
   assert.match(ui, /Core\.resourceRelevance/);
   assert.match(ui, /duplicateRows/);
-  assert.match(ui, /subjectFilter\.value = \"all\"/);
+  assert.match(ui, /Keep the student's selected library filters and search unchanged/);
+  assert.doesNotMatch(ui, /subjectFilter\.value = \"all\"/);
   assert.match(ui, /dialog\.isConnected/);
+  assert.match(resourceUi, /state\.view = \"active\";\s*render\(\);/);
+  assert.match(resourceUi, /Your current filters hide it/);
 });
 
-test("generic education or learning wording alone does not make an unrelated external page relevant", () => {
+test("unknown external links need both educational intent and a subject or topic signal", () => {
   assert.equal(Core.resourceRelevance("https://example.org/education", "Education and opportunities").ok, false);
   assert.equal(Core.resourceRelevance("https://example.org/learn", "Learn about our services").ok, false);
   assert.equal(Core.resourceRelevance("https://example.org/classroom", "Classroom information").ok, false);
+  assert.equal(Core.resourceRelevance("https://example.org/random-page", "GCSE revision worksheet").ok, false);
   assert.equal(Core.resourceRelevance("https://example.org/biology-cells", "GCSE Biology cell structure lesson").ok, true);
+  assert.equal(Core.resourceRelevance("https://example.org/maths-worksheet", "Maths exam worksheet").ok, true);
 });
 
 test("timetable edits reload the saved occurrence and can reopen the requested session drawer", () => {
@@ -230,4 +314,114 @@ test("timetable edits reload the saved occurrence and can reopen the requested s
   assert.match(ui, /window\.location\.href = `timetable\.html\?session=/);
   assert.match(ui, /new URLSearchParams\(window\.location\.search\)\.get\("session"\)/);
   assert.match(ui, /revealRequestedSession/);
+});
+
+
+test("specific-topic menu shows an actionable empty state without exposing its hidden data field", () => {
+  const ui = readProjectFile("js/ontrack-feedback-refinement.js");
+  assert.match(ui, /Choose at least one topic from this subject's verified course list/);
+  assert.match(ui, /status\.classList\.toggle\("is-error", amount === 0\)/);
+  assert.match(ui, /if \(area && area\.dataset\.topicTouched === "true"\) validateTopicField\(area, false\)/);
+});
+
+
+test("timetable drawer omits revision instructions but retains planner-matched and saved resources", () => {
+  const ui = readProjectFile("js/ontrack-feedback-refinement.js");
+  const phase3 = readProjectFile("js/study-planner-phase3.js");
+  assert.doesNotMatch(ui, /function renderDrawerStudyApproach|renderDrawerStudyApproach\(drawer, session\)/);
+  assert.doesNotMatch(ui, /gco-drawer-study-approach/);
+  assert.match(ui, /function renderRecommendedResources/);
+  assert.match(ui, /Recommended for this topic/);
+  assert.match(ui, /GCOTopicResourceCatalog/);
+  assert.match(phase3, /window\.GCOTopicResourceCatalog = Object\.freeze/);
+  assert.match(phase3, /getForSession: session => topicResources\(session\)/);
+  assert.match(ui, /renderRecommendedResources\(drawer, session\)/);
+  assert.match(ui, /renderDrawerResources\(drawer, session\)/);
+});
+
+test("timetable recommendations save without duplicating normalised, archived or deleted library links", () => {
+  const phase3 = readProjectFile("js/study-planner-phase3.js");
+  assert.match(phase3, /function resourceIdentity\(raw\)/);
+  assert.ok(phase3.includes('url.hostname = url.hostname.toLowerCase().replace(/^www\\./, "")'));
+  assert.match(phase3, /resources\.find\(row => row && resourceIdentity\(row\.url\) === identity\)/);
+  assert.match(phase3, /existing\?\.deleted \|\| existing\?\.archived/);
+  assert.match(phase3, /Already in Recycle Bin/);
+  assert.match(phase3, /Already in Archive/);
+});
+
+test("timetable rendering preserves subject-specific study guidance and recalculates it after duration changes", () => {
+  const phase3 = readProjectFile("js/study-planner-phase3.js");
+  assert.match(phase3, /function studyStepsForSession\(session = \{\}\)/);
+  assert.match(phase3, /const steps = studyStepsForSession\(session\)/);
+  assert.match(phase3, /getStudySteps: session => studyStepsForSession\(session\)/);
+  assert.match(phase3, /type === "exam-practice"/);
+});
+
+test("timetable does not add generic study-method text to older sessions", () => {
+  const ui = readProjectFile("js/ontrack-feedback-refinement.js");
+  assert.doesNotMatch(ui, /sessionSteps\(duration, topic/);
+  assert.doesNotMatch(ui, /gco-drawer-study-approach/);
+  assert.match(ui, /renderDrawerResources\(drawer, session\)/);
+});
+
+test("legacy study-step data remains available without being rendered in the calendar workspace", () => {
+  const phase3 = readProjectFile("js/study-planner-phase3.js");
+  assert.match(phase3, /function studyStepsForSession\(session = \{\}\)/);
+  assert.match(phase3, /type === "fundamentals"/);
+  assert.match(phase3, /type === "guided-application"/);
+  assert.match(phase3, /type === "exam-practice"/);
+  assert.match(phase3, /getStudySteps: session => studyStepsForSession\(session\)/);
+  assert.match(phase3, /card\.querySelectorAll\("\.session-steps"\)\.forEach\(node => node\.remove\(\)\)/);
+  assert.doesNotMatch(phase3, /details\.appendChild\(makeElement\("summary", "", "How to study this topic"\)\)/);
+});
+
+test("study activity preserves unknown ledger metadata and syncs edited session durations", () => {
+  const ui = readProjectFile("js/ontrack-study-activity.js");
+  const core = readProjectFile("js/ontrack-study-activity-core.js");
+  assert.match(ui, /\.\.\.\(data\.studyActivity && typeof data\.studyActivity === "object" \? data\.studyActivity : \{\}\)/);
+  assert.match(core, /function syncTargetDuration\(entry, durationMinutes\)/);
+  assert.match(ui, /ActivityCore\?\.syncTargetDuration\?\.\(entry, session\.durationMinutes\)/);
+  assert.match(ui, /entry\.state === "paused" && entry\.focusSeconds >= entry\.targetSeconds/);
+});
+
+
+test("Planner enhancement observer only processes newly inserted subject cards and text updates are idempotent", () => {
+  const ui = readProjectFile("js/ontrack-feedback-refinement.js");
+  assert.match(ui, /const next = String\(value \?\? ""\);[\s\S]*node\.textContent !== next/);
+  assert.match(ui, /const subjectCardsAdded = records\.some\([\s\S]*node\.matches\?\.\("\.gco-course-card"\)[\s\S]*enhanceAfterRender\(\)/);
+});
+
+
+test("Planner replacement is scoped to the selected subjects and explains what is preserved", () => {
+  const release = readProjectFile("js/ontrack-coordinated-release.js");
+  assert.match(release, /function makePreview\(plan, mode, replaceFuture, replacementSubjects = null\)/);
+  assert.match(release, /removableGeneratedSessions\(model\.sessions, new Date\(\), linkedIds, replacementSubjects\)/);
+  assert.match(release, /countProtectedGeneratedSessions\(model\.sessions, new Date\(\), linkedIds, replacementSubjects\)/);
+  assert.match(release, /future ONTRACK-generated sessions for the selected subject\(s\) only/);
+  assert.match(release, /Other subjects, completed, missed, historical, manually added and resource-linked sessions/);
+});
+
+test("Progress learning evidence does not depend on legacy quick-action markup", () => {
+  const dashboard = readProjectFile("js/ontrack-dashboard.js");
+  assert.match(dashboard, /hasProgressWorkspace = Boolean\(document\.getElementById\("progressPage"\)\)/);
+  assert.match(dashboard, /hasLegacyProgressAnchor = Boolean\(document\.getElementById\("quickActions"\)\)/);
+});
+
+test("calendar contracts into a scrollable panel when its session drawer is open", () => {
+  const css = readProjectFile("css/ontrack-feedback-refinement.css");
+  assert.match(css, /has-session-drawer > #gcoCalendarPanel[^}]*max-height: min\(72vh,680px\)/);
+  assert.match(css, /has-session-drawer > #gcoCalendarPanel \{ max-height: 48vh; overflow: auto; \}/);
+});
+
+
+test("topic evidence can install on the Progress page without the retired quick-action panel", () => {
+  const evidence = readProjectFile("js/ontrack-learning-evidence.js");
+  assert.match(evidence, /!doc\.getElementById\("progressPage"\) && !doc\.getElementById\("quickActions"\)/);
+  assert.match(evidence, /else if \(mistake && mistake\.parentNode\) mistake\.parentNode\.insertBefore\(section, mistake\)/);
+});
+
+test("planner form focus treatment stays inside fields instead of glowing into surrounding layout", () => {
+  const css = readProjectFile("css/ontrack-feedback-refinement.css");
+  assert.match(css, /:is\(input, select, textarea\):focus-visible[^}]*outline-offset: -2px/);
+  assert.match(css, /\.gco-calendar-event\.is-selected[^}]*outline-offset: -2px/);
 });

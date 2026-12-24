@@ -30,6 +30,27 @@ test("foreground timer checkpoints correctly parse ISO timestamps and stop at th
   assert.equal(entry.focusSeconds, 600);
 });
 
+test("timer checkpoints split tracked focus time correctly at local midnight", () => {
+  const started = new Date(2026, 11, 16, 23, 59, 50);
+  const ended = new Date(2026, 11, 17, 0, 0, 10);
+  const entry = { state: "active", lastStartedAt: started.toISOString(), targetSeconds: 120, focusSeconds: 0, dailySeconds: {} };
+  assert.equal(Activity.applyFocusCheckpoint(entry, ended.getTime()), 20);
+  assert.equal(entry.dailySeconds[Activity.localISO(started)], 10);
+  assert.equal(entry.dailySeconds[Activity.localISO(ended)], 10);
+  assert.equal(entry.focusSeconds, 20);
+});
+
+test("editing a planned duration updates an active or paused timer target without changing tracked focus", () => {
+  const entry = { state: "paused", targetSeconds: 1500, focusSeconds: 420, updatedAt: "old" };
+  assert.equal(Activity.syncTargetDuration(entry, 30), true);
+  assert.equal(entry.targetSeconds, 1800);
+  assert.equal(entry.focusSeconds, 420);
+  assert.equal(Activity.syncTargetDuration(entry, 30), false);
+  entry.state = "completed";
+  assert.equal(Activity.syncTargetDuration(entry, 20), false);
+  assert.equal(entry.targetSeconds, 1800);
+});
+
 test("daily totals sum tracked focus time without counting scheduled duration", () => {
   const totals = Activity.sumDaily([
     { dailySeconds: { "2026-12-14": 300, "2026-12-15": 600 } },

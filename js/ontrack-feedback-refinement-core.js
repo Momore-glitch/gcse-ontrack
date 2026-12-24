@@ -142,10 +142,13 @@
     // a curriculum reference or a topic-specific signal instead.
     const academicIntent = /\b(gcse|gcses|ks3|exam|exams|revision|specification|past paper|mark scheme|lesson|worksheet|practice questions|flashcards|study guide|tutorial|tutorials|revision quiz|exam questions|test yourself|curriculum|syllabus|textbook|course materials|learning resources|education resources)\b/i.test(externalContext);
     const topicSignal = SUBJECT_TERMS.some(term => externalContext.includes(term));
-    const academic = academicIntent || topicSignal;
+    const subjectSignal = /\b(math(?:s|ematics)?|english(?: language| literature)?|biology|chemistry|physics|history|business|geography|computer science|digital information technology|religious studies)\b/i.test(externalContext);
     if (isKnownEducationResource(url)) return { ok: true, reason: "known-education-domain", message: "Recognised learning or exam-resource provider." };
-    if (academic) return { ok: true, reason: "academic-context", message: "The link or title indicates an educational or exam resource." };
-    return { ok: false, reason: "not-clearly-educational", message: `We could not identify ${host || "this site"} as a GCSE learning resource from its link or title. Add a direct lesson, topic page or practice resource instead.` };
+    // On an unrecognised domain, generic words such as "GCSE", "lesson" or
+    // "worksheet" are not enough. Require a clear subject or topic signal too;
+    // a manually selected category must not turn an unrelated page into a resource.
+    if (academicIntent && (topicSignal || subjectSignal)) return { ok: true, reason: "academic-context", message: "The link or title indicates a subject-specific GCSE learning or exam resource." };
+    return { ok: false, reason: "not-clearly-educational", message: `We could not identify ${host || "this site"} as a subject-specific GCSE learning resource from its link or title. Add a direct subject or topic lesson, revision page or practice resource instead.` };
   }
 
   function compactCourseTopic(raw, maxLength = 120) {
@@ -177,6 +180,17 @@
     return { label: (candidate || safeLabel.slice(0, maxLength)).replace(/;/g, ","), detail: full };
   }
 
+
+  function topicPickerDisplayState(mode, hasVerifiedMenu) {
+    const specific = mode === "specific";
+    const verified = hasVerifiedMenu === true;
+    return Object.freeze({
+      pickerVisible: specific,
+      manualInputVisible: specific && !verified,
+      requiresMenuSelection: specific && verified,
+      manualFallback: specific && !verified
+    });
+  }
 
   function latestTopicEvidence(records) {
     const latest = new Map();
@@ -231,6 +245,6 @@
     validDate, localISO, parseTimeMinutes, nextOccurrence, pickHomepageAction,
     normalizedResourceUrl, hostnameOf, isBlockedResource, isKnownEducationResource,
     resourceRelevance, compactCourseTopic, latestTopicEvidence,
-    aggregateTopicEvidence, practiceScoreBySubject, subjectColours
+    aggregateTopicEvidence, practiceScoreBySubject, subjectColours, topicPickerDisplayState
   });
 });
