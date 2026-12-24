@@ -102,9 +102,16 @@
     const doc = document, current = currentPage();
     installSharedStyles(doc);
     const nav = buildNavigation(current);
-    const oldNavs = [...doc.querySelectorAll("nav")].filter(old => !old.classList.contains("gco-mobile-dock"));
-    if (oldNavs.length) { oldNavs[0].replaceWith(nav); oldNavs.slice(1).forEach(old => old.remove()); }
-    else { const host = doc.querySelector(".container") || doc.body; host.insertBefore(nav, host.firstChild); }
+    const host = doc.querySelector(".container") || doc.body;
+    // Replace only the direct-child application navigation. Resource Centre
+    // has its own nested Library / Archive / Recycle Bin tabs; never remove them.
+    const isMainNav = child => child?.tagName === "NAV" &&
+      (child.classList.contains("gco-main-nav") || child.getAttribute("aria-label") === "Main navigation");
+    const existingMainNav = [...host.children].find(isMainNav);
+    const duplicateMainNavs = [...host.children].filter(child => isMainNav(child) && child !== existingMainNav);
+    if (existingMainNav) existingMainNav.replaceWith(nav);
+    else host.insertBefore(nav, host.firstChild);
+    duplicateMainNavs.forEach(old => old.remove());
     doc.body.classList.add("gco-app"); doc.body.dataset.gcoPage = current.replace(/\.html$/i, "");
     installProductExperience(window, current);
     installCoreWorkspaceExperience(doc, current);

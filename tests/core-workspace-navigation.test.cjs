@@ -19,13 +19,10 @@ test("core workspace enhancement and styles are loaded by the shared shell", () 
   assert.match(shell, /js\/ontrack-core-workspace\.js/);
 });
 
-test("page refinements preserve the existing planner, timetable and progress controls", () => {
+test("homepage composition helper stays out of Planner, Timetable and Progress DOM", () => {
   const experience = read("js/ontrack-core-workspace.js");
-  [".availability-list", ".manual-session-panel", ".gco-calendar-panel-wrap", "#quickActions", "#mistakeLogForm", "#historyList"].forEach(selector => {
-    assert.ok(experience.includes(selector), `expected existing control ${selector} to remain connected`);
-  });
-  assert.match(experience, /dataset\.gcoDisclosureWrapped/);
-  assert.match(experience, /details\.open = !hasSavedAvailability/);
+  assert.match(experience, /if \(page === \"index\" \|\| page === \"index\.html\"\) enhanceHome\(doc\)/);
+  assert.doesNotMatch(experience, /enhancePlanner|enhanceTimetable|enhanceProgress|availability-list|manual-session-panel|quickActions|mistakeLogForm|historyList/);
   assert.doesNotMatch(experience, /localStorage\.(?:setItem|removeItem)|gcoStudyPlanner_v1/);
 });
 
@@ -42,4 +39,23 @@ test("the homepage policy does not impose an expiry window on outstanding sessio
   assert.match(policy, /function pickNextAction/);
   assert.match(policy, /candidate\.status !== "planned"/);
   assert.doesNotMatch(policy, /MAX_RECENT_ACTION_AGE_DAYS/);
+});
+
+
+test("shared navigation preserves nested Resource Centre Library, Archive and Recycle Bin tabs", () => {
+  const shell = read("js/ontrack-shell.js");
+  const resources = read("resources.html");
+  assert.ok(shell.includes("const existingMainNav = [...host.children].find"));
+  assert.ok(!shell.includes('doc.querySelectorAll("nav")'));
+  assert.match(resources, /<nav class="rc-view-tabs"/);
+  assert.match(resources, /data-rc-view="active"/);
+  assert.match(resources, /data-rc-view="archive"/);
+  assert.match(resources, /data-rc-view="bin"/);
+});
+
+
+test("legacy timetable resource settings insert beside weeklySchedule in its actual parent", () => {
+  const workspace = fs.readFileSync(path.join(__dirname, "..", "js/ontrack-resource-workspace.js"), "utf8");
+  assert.match(workspace, /const parent = host\.parentElement;\s*if \(parent\) parent\.insertBefore\(box, host\);/);
+  assert.doesNotMatch(workspace, /host\.closest\("\.timetable-panel"\)\s*\|\|\s*host\.parentElement/);
 });

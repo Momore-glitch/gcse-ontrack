@@ -243,7 +243,7 @@
       const hasItems = visibleDates.some(date => sessionsForDate(loadModel()?.sessions || [], date).length > 0);
       if (!hasItems) {
         const empty = el("div", "gco-calendar-empty");
-        empty.append(el("strong", "", "No study sessions in this view"), el("p", "", "Add a session for this date or use your planner to choose a subject and topic."));
+        empty.append(el("strong", "", "No study sessions in this view"), el("p", "", "Use the Planner to choose a subject, topic and study time. Your calendar will update automatically."));
         grid.appendChild(empty);
       }
       const currentDay = parseISO(localISO(activeDate)) || new Date();

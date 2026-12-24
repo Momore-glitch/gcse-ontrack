@@ -130,7 +130,12 @@
     const label = el("label", "gco-resource-settings-label"), input = document.createElement("input"); input.type = "checkbox"; input.checked = p.auto; label.append(input, el("span", "", "Automatically show recommended third-party links in timetable sessions"));
     box.append(label, el("p", "", "Turn this off to keep sessions uncluttered. You can still show recommendations for individual topics or attach your own saved links."));
     input.addEventListener("change", () => { const m = readModel(), next = prefs(m); next.auto = input.checked; try { savePrefs(m, next); updatePanels(); } catch (e) { input.checked = !input.checked; alert("Your preference could not be saved. Try again."); } });
-    const parent = host.closest(".timetable-panel") || host.parentElement; parent.insertBefore(box, host);
+    // weeklySchedule sits inside the hidden legacy session-details wrapper,
+    // not directly inside .timetable-panel. Insert beside the actual host so
+    // the calendar-first Timetable can retain legacy timer support without a
+    // NotFoundError on page load.
+    const parent = host.parentElement;
+    if (parent) parent.insertBefore(box, host);
   }
   function install() {
     document.addEventListener("click", intercept, true); updatePanels(); const host = $("#weeklySchedule");

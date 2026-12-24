@@ -104,9 +104,9 @@ body[data-gco-page="timetable"] footer { display: none !important; }
 .gco-calendar-panel-wrap .section-heading p { font-size: .82rem; }
 .gco-calendar-panel-wrap.has-session-drawer { display: grid; grid-template-columns: minmax(0,1.55fr) minmax(280px,.85fr); align-items: start; gap: 15px; }
 .gco-calendar-panel-wrap.has-session-drawer > .section-heading { grid-column: 1 / -1; }
-.gco-calendar-panel-wrap.has-session-drawer > #gcoCalendarPanel { grid-column: 1; min-width: 0; }
+.gco-calendar-panel-wrap.has-session-drawer > #gcoCalendarPanel { grid-column: 1; min-width: 0; max-height: min(72vh,680px); overflow: auto; }
 .gco-calendar-panel-wrap.has-session-drawer > #gcoSessionDrawer { grid-column: 2; grid-row: 2; }
-.gco-calendar-event.is-selected { z-index: 4; outline: 3px solid rgba(181,138,45,.8); outline-offset: 2px; }
+.gco-calendar-event.is-selected { z-index: 4; outline: 2px solid rgba(181,138,45,.85); outline-offset: -2px; box-shadow: inset 0 0 0 1px rgba(181,138,45,.25); }
 .gco-calendar-event-title { display: block; font-size: .78rem; font-weight: 850; line-height: 1.25; overflow-wrap: anywhere; }
 .gco-calendar-event-meta { display: block; margin-top: 4px; font-size: .7rem; font-weight: 700; line-height: 1.25; }
 .gco-calendar-event-status { display: block; margin-top: 3px; font-size: .64rem; }
@@ -284,3 +284,9 @@ body[data-gco-page="timetable"] .timetable-panel[hidden] { display: none !import
   .gco-calendar-event-title { font-size: .65rem !important; }
   .gco-calendar-event-meta { font-size: .59rem !important; }
 }
+
+
+/* Replace the inherited outward focus glow with a restrained, accessible outline. */
+.gco-feedback-refinements :is(input, select, textarea):focus { box-shadow: none !important; }
+.gco-feedback-refinements :is(input, select, textarea):focus-visible { outline: 2px solid rgba(181,138,45,.78) !important; outline-offset: -2px !important; }
+.gco-feedback-refinements :is(button, a, [tabindex]):focus-visible { box-shadow: none !important; outline: 2px solid rgba(181,138,45,.78) !important; outline-offset: 2px !important; }

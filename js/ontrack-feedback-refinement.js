@@ -16,7 +16,13 @@
   const EVIDENCE_KEY = "gcoLearningEvidence_v1";
   const PROGRESS_KEY = "progressData";
   let editingResourceId = "";
-  const text = (node, value) => { if (node) node.textContent = String(value ?? ""); };
+  const text = (node, value) => {
+    if (!node) return;
+    const next = String(value ?? "");
+    // Avoid creating needless childList mutations when MutationObservers are
+    // watching the same subtree. This keeps repeated enhancement passes stable.
+    if (node.textContent !== next) node.textContent = next;
+  };
 
   function readJson(key, fallback = null) {
     try { const value = localStorage.getItem(key); return value == null ? fallback : JSON.parse(value); }
@@ -168,18 +174,10 @@
   function refreshHomeSummary() {
     const now = new Date();
     const model = readModel();
-    const activeResources = readResources().filter(item => item && !item.deleted && !item.archived).length;
-    const resourceMetric = $("#gcoMetricResources");
-    if (resourceMetric) {
-      text(resourceMetric, activeResources);
-      const label = resourceMetric.parentElement?.querySelector("span");
-      if (label) text(label, "Saved resources");
-    }
-
     const sessionsNeedingAttention = (model?.sessions || [])
       .map(session => Core.nextOccurrence(session, now))
       .filter(item => item && item.status !== "planned").length;
-    const attentionMetric = $("#gcoWeekResourceCount");
+    const attentionMetric = $("#gcoWeekAttentionCount");
     if (attentionMetric) {
       text(attentionMetric, sessionsNeedingAttention);
       const label = attentionMetric.parentElement?.querySelector("span");
@@ -195,15 +193,7 @@
         Object.entries(entry.dailySeconds || {}).forEach(([date, seconds]) => { totals[date] = (totals[date] || 0) + Math.max(0, Number(seconds) || 0); });
         return totals;
       }, {});
-    const today = Core.localISO(now);
     const activityCore = window.GCOStudyActivityCore;
-    const streak = activityCore?.currentStreak ? activityCore.currentStreak(daily, today) : 0;
-    const streakMetric = $("#gcoMetricStreak");
-    if (streakMetric) {
-      text(streakMetric, streak);
-      const label = streakMetric.parentElement?.querySelector("span");
-      if (label) text(label, "Measured study-day streak");
-    }
     const weekSeconds = activityCore?.weekSeconds ? activityCore.weekSeconds(daily, now) : 0;
     const focusMetric = $("#gcoMetricMinutes");
     if (focusMetric) {
@@ -217,8 +207,10 @@
     if (!$("#gcoHomeDashboard")) return;
     $("#gcoHomeContext")?.remove();
     $(".gco-home-trust")?.remove();
+    const heroIntro = $(".gco-home-welcome > p");
+    if (heroIntro) text(heroIntro, "Plan your study sessions, manage your timetable and track meaningful progress in one place.");
     const weekHead = $(".gco-progress-overview .gco-section-head p");
-    if (weekHead) text(weekHead, "A clear view of sessions planned, completed and still needing attention.");
+    if (weekHead) text(weekHead, "A clear view of sessions planned, achieved and still needing attention.");
     const shortcuts = $$(".gco-shortcut");
     const timetableCard = shortcuts.find(card => /Manage timetable/.test(card.textContent || ""));
     if (timetableCard) timetableCard.querySelector("span:last-child")?.replaceChildren(document.createTextNode("Move sessions, adjust durations and open linked resources."));
@@ -331,6 +323,12 @@
       const amount = state.selected.size;
       count.textContent = `${amount} selected`;
       summary.textContent = amount ? `Choose topics · ${amount} selected` : "Open topic list";
+      if (picker.dataset.available === "true" && $("input[data-field='topicMode']:checked", card)?.value === "specific") {
+        status.textContent = amount
+          ? `${amount} topic${amount === 1 ? "" : "s"} selected from ${state.entries.length} verified options.`
+          : "Choose at least one topic from this subject's verified course list.";
+        status.classList.toggle("is-error", amount === 0);
+      }
     }
     function writeSelection() {
       const selected = state.entries.filter(item => state.selected.has(item.label.toLowerCase())).map(item => item.label);
@@ -350,9 +348,12 @@
         if (previouslySaved.includes(item.label.toLowerCase()) || previouslySaved.includes(item.detail.toLowerCase())) saved.add(item.label.toLowerCase());
       });
       if (!result.ok) {
-        status.textContent = result.message; status.classList.add("is-error");
+        picker.dataset.available = "false";
+        status.textContent = `${result.message} Enter only the exact topic wording from your teacher or official specification in the manual field below.`;
+        status.classList.add("is-error");
         menu.hidden = true; searchLabel.hidden = true; search.disabled = true; state.selected = new Set(); updateCount(); return;
       }
+      picker.dataset.available = "true";
       menu.hidden = false; search.disabled = false; searchLabel.hidden = !menu.open;
       status.textContent = `${result.topics.length} options from the verified course map.`; status.classList.remove("is-error");
       const filter = search.value.trim().toLowerCase();
@@ -384,10 +385,10 @@
     }
     search.addEventListener("input", refreshOptions);
     card.addEventListener("change", event => {
-      if (event.target.matches('[data-field="board"],[data-field="tier"],[data-field="combinedScienceVariant"],[data-field^="history-"],[data-field^="lit-"],[data-field="historicYear"],[data-field="historicSite"],[data-field="itQualification"]')) refreshOptions();
+      if (event.target.matches('[data-field="topicMode"],[data-field="board"],[data-field="tier"],[data-field="combinedScienceVariant"],[data-field^="history-"],[data-field^="lit-"],[data-field="historicYear"],[data-field="historicSite"],[data-field="itQualification"]')) refreshOptions();
     });
     refreshOptions();
-    const mode = $("input[name='gcoTopicMode']:checked", card.closest("#gcoCoordinatedPlanner"))?.value || "whole";
+    const mode = $("input[data-field='topicMode']:checked", card)?.value || "whole";
     picker.hidden = mode !== "specific";
   }
 
@@ -397,149 +398,120 @@
     const form = $("#gcoCoordinatedForm", panel);
     const steps = $$("#gcoCoordinatedForm > .gco-planner-step", panel);
     if (!form || !steps.length) return;
-    const setupBox = document.createElement("section"); setupBox.className = "gco-plan-builder-box"; setupBox.setAttribute("aria-label", "Complete study plan setup");
+
+    const setupBox = document.createElement("section");
+    setupBox.className = "gco-plan-builder-box";
+    setupBox.setAttribute("aria-label", "Subject-by-subject study planner");
     const setupHeading = document.createElement("div"); setupHeading.className = "gco-plan-builder-heading";
-    const setupTitle = document.createElement("h3"); setupTitle.textContent = "Selected subjects and study setup";
-    const setupCopy = document.createElement("p"); setupCopy.textContent = "Select your courses first, then choose course coverage, study purpose and the exact dates and times that suit you.";
+    const setupTitle = document.createElement("h3"); setupTitle.textContent = "Build your study plan";
+    const setupCopy = document.createElement("p"); setupCopy.textContent = "Choose your subjects. Each subject has its own course settings, topic choices, study purpose and schedule.";
     setupHeading.append(setupTitle, setupCopy); setupBox.appendChild(setupHeading);
     steps.forEach(step => setupBox.appendChild(step));
-    const stepHeadings = ["1. Select subjects and qualifications", "2. Choose what to study", "3. Choose your study purpose", "4. Set preferred dates, times and durations"];
-    steps.forEach((step, index) => { const heading = $("h3", step); if (heading && stepHeadings[index]) text(heading, stepHeadings[index]); });
-    const topicWhole = $("label", steps[1]);
-    if (topicWhole) topicWhole.childNodes.forEach(node => { if (node.nodeType === Node.TEXT_NODE && node.textContent.trim()) node.textContent = " Whole course"; });
-    const topicSpecific = $$("label", steps[1]).find(label => $("input[value='specific']", label));
-    if (topicSpecific) topicSpecific.childNodes.forEach(node => { if (node.nodeType === Node.TEXT_NODE && node.textContent.trim()) node.textContent = " Select topics"; });
-    const examLabel = $$("label", steps[2]).find(label => $("input[value='exam']", label));
-    if (examLabel) examLabel.childNodes.forEach(node => { if (node.nodeType === Node.TEXT_NODE && node.textContent.trim()) node.textContent = " Targeted study for an exam date"; });
-    const generalLabel = $$("label", steps[2]).find(label => $("input[value='weekly']", label));
-    if (generalLabel) generalLabel.childNodes.forEach(node => { if (node.nodeType === Node.TEXT_NODE && node.textContent.trim()) node.textContent = " General systematic study"; });
-    const actions = $("#gcoCoordinatedForm .gco-planner-actions", panel);
-    form.insertBefore(setupBox, actions || null);
-    // Keep course selection, qualification cards and every remaining planning
-    // choice inside one selected-subject workspace rather than scattering them
-    // across separate page sections.
-    let subjectSettings = null;
-    if (steps[0] && steps.length > 1) {
-      steps[0].classList.add("gco-subject-selection-step");
-      subjectSettings = document.createElement("div"); subjectSettings.className = "gco-selected-subject-settings";
-      steps.slice(1).forEach(step => subjectSettings.appendChild(step));
-      const chooseFirst = document.createElement("p"); chooseFirst.className = "gco-setup-required-note";
-      chooseFirst.textContent = "Select at least one subject above to configure its study approach and schedule.";
-      subjectSettings.appendChild(chooseFirst);
-      steps[0].appendChild(subjectSettings);
-      const refreshSubjectSetup = () => {
-        const hasSubject = $$("#gcoSubjectChoices input[type='checkbox']:checked", panel).length > 0;
-        subjectSettings.hidden = !hasSubject;
-        chooseFirst.hidden = hasSubject;
-      };
-      $("#gcoSubjectChoices", panel)?.addEventListener("change", refreshSubjectSetup);
-      refreshSubjectSetup();
-    }
+    form.insertBefore(setupBox, form.firstChild);
 
-    const rotation = $("#gcoUseWeeklyRotation", panel);
-    if (rotation) {
-      rotation.checked = false;
-      const label = rotation.closest("label");
-      const note = label?.nextElementSibling;
-      label?.remove();
-      if (note?.tagName === "P") note.remove();
-    }
+    const subjectsStep = steps[0];
+    const subjectHeading = $("h3", subjectsStep);
+    if (subjectHeading) text(subjectHeading, "1. Select your subjects");
+    const subjectIntro = $("p", subjectsStep);
+    if (subjectIntro) text(subjectIntro, "Select one or more subjects. Open each subject tab to configure it independently.");
+
     const replacement = $("#gcoReplaceFuture", panel);
-    if (replacement) {
-      // Regeneration is the normal Planner workflow. Keep this data-safe
-      // behaviour automatic, without exposing a confusing replacement toggle.
-      replacement.checked = true;
-      const label = replacement.closest("label");
-      if (label) { label.hidden = true; label.setAttribute("aria-hidden", "true"); }
-    }
-    const notes = $("#gcoTopicModeNote", panel);
-    if (notes) text(notes, "Whole course uses ONTRACK's currently verified course map. Specific topics lets you choose from that course menu.");
-    const modeStep = steps.find(step => $("input[name='gcoPlanMode']", step));
-    if (modeStep) {
-      const p = $("p.gco-muted", modeStep);
-      if (p) text(p, "For exam preparation, enter the exam date in each selected subject's course card.");
-      const heading = $("h3", modeStep); if (heading) text(heading, "Study purpose");
-      const rotationLabel = $(".gco-rotation-choice", modeStep); rotationLabel?.remove();
-    }
-    const slotStep = steps.find(step => $("#gcoStudySlots", step));
-    if (slotStep) {
-      const p = $("p.gco-muted", slotStep); if (p) text(p, "Choose your preferred study dates, start times and durations. Your selections are checked for overlaps.");
-    }
-    panel.querySelectorAll("input,select,textarea,button").forEach(control => {
-      if (control.id !== "gcoCoordinatedForm") control.setAttribute("data-gco-interactive", "true");
-    });
-
+    if (replacement) replacement.checked = true;
     const settingsHost = $("#gcoCourseSettings", panel);
     const enhanceCards = () => $$(".gco-course-card", settingsHost || panel).forEach(buildTopicPicker);
     enhanceCards();
-    function updateExamDateVisibility() {
-      const purpose = $("input[name='gcoPlanMode']:checked", panel)?.value || "weekly";
-      $$(".gco-exam-date", settingsHost || panel).forEach(field => { field.hidden = purpose !== "exam"; });
+
+    function updateSubjectControls() {
+      $$(".gco-course-card", panel).forEach(card => {
+        const topicMode = $("input[data-field='topicMode']:checked", card)?.value || "whole";
+        const purpose = $("input[data-field='planMode']:checked", card)?.value || "weekly";
+        const picker = $(".gco-topic-picker", card);
+        const topicField = $(".gco-topic-field", card);
+        const hasVerifiedMenu = picker?.dataset.available === "true";
+        const display = Core.topicPickerDisplayState(topicMode, hasVerifiedMenu);
+        if (picker) picker.hidden = !display.pickerVisible;
+        if (topicField) {
+          topicField.hidden = !display.manualInputVisible;
+          const caption = $("span", topicField);
+          if (caption && display.manualFallback) text(caption, "Specific topics (manual entry — no verified menu for this course)");
+        }
+        const examField = $("[data-exam-date-field]", card);
+        if (examField) examField.hidden = purpose !== "exam";
+        if (topicMode === "specific" && !hasVerifiedMenu) {
+          const area = $( '[data-field="topics"]', card);
+          if (area && area.dataset.topicTouched === "true") validateTopicField(area, false);
+        }
+      });
     }
-    function updatePickerVisibility() {
-      const mode = $("input[name='gcoTopicMode']:checked", panel)?.value || "whole";
-      $$(".gco-topic-picker", panel).forEach(picker => { picker.hidden = mode !== "specific"; });
-      updateExamDateVisibility();
+    function enhanceAfterRender() {
+      enhanceCards();
+      updateSubjectControls();
     }
-    panel.addEventListener("change", event => {
-      if (event.target?.name === "gcoTopicMode" || event.target?.name === "gcoPlanMode") updatePickerVisibility();
-    });
-    if (settingsHost) {
-      const observer = new MutationObserver(() => { enhanceCards(); updatePickerVisibility(); });
+    if (settingsHost && window.MutationObserver) {
+      const observer = new MutationObserver(records => {
+        const subjectCardsAdded = records.some(record => [...record.addedNodes].some(node =>
+          node.nodeType === Node.ELEMENT_NODE &&
+          (node.matches?.(".gco-course-card") || node.querySelector?.(".gco-course-card"))
+        ));
+        if (subjectCardsAdded) enhanceAfterRender();
+      });
       observer.observe(settingsHost, { childList: true, subtree: true });
     }
-    updatePickerVisibility();
+    settingsHost?.addEventListener("change", event => {
+      if (event.target?.matches?.('[data-field="topicMode"],[data-field="planMode"]')) updateSubjectControls();
+    });
+    updateSubjectControls();
 
-    // Keep detailed specification checkpoint text for students while passing
-    // short, valid labels to the existing 120-character session model.
+    // The session model limits each session topic label to 120 characters.
+    // Convert long verified course checkpoints to safe labels only for the
+    // preview-generation handoff, then restore the student's saved tab state.
     function prepareWholeCourse(event) {
-      const mode = $("input[name='gcoTopicMode']:checked", panel)?.value || "whole";
-      if (mode !== "whole") return;
-      const cards = $$(".gco-course-card", panel);
-      const subjects = cards.filter(card => {
-        const name = card.dataset.subject;
-        return $$("#gcoSubjectChoices input:checked", panel).some(input => input.value === name);
-      });
-      const previous = new Map();
+      const cards = $$(".gco-course-card", panel).filter(card =>
+        $$("#gcoSubjectChoices input:checked", panel).some(input => input.value === card.dataset.subject)
+      );
+      const changed = [];
       let failed = null;
-      subjects.forEach(card => {
+      cards.forEach(card => {
+        const modeInput = $("input[data-field='topicMode']:checked", card);
+        const mode = modeInput?.value || "whole";
+        if (mode !== "whole") return;
         const area = $('[data-field="topics"]', card);
-        previous.set(card.dataset.subject, area?.value || "");
         const result = mappedTopicsForCard(card);
         if (!result.ok) { failed = { card, message: result.message }; return; }
-        const uniqueTopics = uniqueTopicEntries(result.topics);
-        const labels = uniqueTopics.map(item => item.label);
-        uniqueTopics.forEach(item => courseDetails.set(`${card.dataset.subject.toLowerCase()}|${item.label.toLowerCase()}`, item.detail));
+        const fullValue = area?.value || "";
+        const labels = uniqueTopicEntries(result.topics).map(item => item.label);
+        result.topics.forEach(item => {
+          if (item?.label) courseDetails.set(`${card.dataset.subject.toLowerCase()}|${item.label.toLowerCase()}`, item.detail || item.label);
+        });
+        changed.push({ card, area, modeInput, fullValue, mode });
         if (area) { area.value = labels.join("\n"); area.dataset.topicTouched = "true"; }
+        const specific = $("input[data-field='topicMode'][value='specific']", card);
+        if (specific) specific.checked = true;
       });
       if (failed) {
-        previous.forEach((value, subject) => {
-          const card = cards.find(item => item.dataset.subject === subject);
-          const area = card && $('[data-field="topics"]', card); if (area) area.value = value;
+        changed.forEach(item => {
+          if (item.area) item.area.value = item.fullValue;
+          if (item.modeInput) item.modeInput.checked = true;
         });
         event.preventDefault(); event.stopImmediatePropagation();
         const status = $("#gcoPlannerMessage", panel); text(status, failed.message); status?.classList.add("is-error");
-        failed.card.classList.add("has-course-error"); failed.card.scrollIntoView({ behavior: "smooth", block: "center" });
+        failed.card.classList.add("has-course-error");
+        const tab = $(`[data-subject-tab='${String(failed.card.dataset.subject).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}']`, panel);
+        tab?.click();
+        failed.card.scrollIntoView({ behavior: "smooth", block: "center" });
         return;
       }
-      const specific = $("input[name='gcoTopicMode'][value='specific']", panel);
-      if (specific) specific.checked = true;
+      if (!changed.length) return;
       window.setTimeout(() => {
-        const whole = $("input[name='gcoTopicMode'][value='whole']", panel);
-        if (whole) whole.checked = true;
-        previous.forEach((value, subject) => {
-          const card = cards.find(item => item.dataset.subject === subject);
-          const area = card && $('[data-field="topics"]', card); if (area) area.value = value;
+        changed.forEach(item => {
+          if (item.area) item.area.value = item.fullValue;
+          const original = $("input[data-field='topicMode'][value='whole']", item.card);
+          if (original) {
+            original.checked = true;
+            original.dispatchEvent(new Event("change", { bubbles: true }));
+          }
         });
-        const model = readJson(MODEL_KEY, null);
-        if (model?.plannerV2Draft) {
-          model.plannerV2Draft.topicMode = "whole";
-          if (model.plannerV2Draft.coursePrefs) Object.keys(model.plannerV2Draft.coursePrefs).forEach(name => {
-            const old = previous.get(name);
-            if (old !== undefined) model.plannerV2Draft.coursePrefs[name].topics = old.split(/[;\n]+/).map(x => x.trim()).filter(Boolean);
-          });
-          writeModel(model);
-        }
+        updateSubjectControls();
       }, 0);
     }
     window.addEventListener("submit", event => { if (event.target === form) prepareWholeCourse(event); }, true);
@@ -555,35 +527,36 @@
       if (changed) writeModel(model);
     });
 
-    // Avoid ambiguous red-only messages: highlight the affected course card.
+    // Make any planner error actionable by highlighting the relevant subject
+    // tab and, for scheduling errors, its own date/time row.
     const formMessage = $("#gcoPlannerMessage", panel);
     const observer = new MutationObserver(() => {
       const error = formMessage?.classList.contains("is-error");
       panel.classList.toggle("has-form-error", Boolean(error));
       $$(".gco-course-card", panel).forEach(card => card.classList.remove("has-course-error"));
       $$(".gco-slot-row", panel).forEach(row => { row.classList.remove("has-slot-error"); row.querySelectorAll("input,select").forEach(field => field.removeAttribute("aria-invalid")); });
-      if (error) {
-        const messageText = (formMessage.textContent || "").toLowerCase();
+      if (!error) return;
+      const messageText = (formMessage.textContent || "").toLowerCase();
+      const subjectPrefix = messageText.match(/^([^:]{2,60}):/);
+      const selectedCards = $$(".gco-course-card", panel).filter(card =>
+        $$("#gcoSubjectChoices input:checked", panel).some(input => input.value === card.dataset.subject)
+      );
+      const matchedCard = subjectPrefix
+        ? selectedCards.find(card => card.dataset.subject.toLowerCase() === subjectPrefix[1].trim().toLowerCase())
+        : null;
+      const targetCards = matchedCard ? [matchedCard] : selectedCards;
+      targetCards.forEach(card => {
         if (/study slot|selected slots overlap|overlap on|time conflict|conflict|overlap/.test(messageText)) {
-          const rows = $$(".gco-slot-row", panel);
-          const match = messageText.match(/study slot (\d+)/);
-          let affected = match ? [rows[Number(match[1]) - 1]].filter(Boolean) : [];
+          const rows = $$(".gco-slot-row", card);
           const dateMatch = messageText.match(/(?:overlap on|time conflict on) (\d{4}-\d{2}-\d{2})/);
-          if (!affected.length && dateMatch) affected = rows.filter(row => row.querySelector('[data-slot-field="date"]')?.value === dateMatch[1]);
+          let affected = dateMatch ? rows.filter(row => row.querySelector('[data-slot-field="date"]')?.value === dateMatch[1]) : [];
           if (!affected.length && rows.length) affected = [rows[0]];
           affected.forEach(target => { target.classList.add("has-slot-error"); target.querySelectorAll("input,select").forEach(field => field.setAttribute("aria-invalid", "true")); });
-        } else {
-          const subjectPrefix = messageText.match(/^([^:]{2,60}):/);
-          const selectedCards = $$(".gco-course-card", panel).filter(card =>
-            $$("#gcoSubjectChoices input:checked", panel).some(input => input.value === card.dataset.subject)
-          );
-          const matchedCard = subjectPrefix
-            ? selectedCards.find(card => card.dataset.subject.toLowerCase() === subjectPrefix[1].trim().toLowerCase())
-            : null;
-          const specific = ($("input[name='gcoTopicMode']:checked", panel)?.value || "whole") === "specific";
-          const emptyPicker = specific ? selectedCards.find(card => Number($(".gco-topic-picker-count", card)?.textContent.match(/\d+/)?.[0] || 0) === 0) : null;
-          (matchedCard || emptyPicker || selectedCards[0])?.classList.add("has-course-error");
-        }
+        } else card.classList.add("has-course-error");
+      });
+      if (matchedCard) {
+        const tabKey = String(matchedCard.dataset.subject).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+        $(`[data-subject-tab='${tabKey}']`, panel)?.click();
       }
     });
     if (formMessage) observer.observe(formMessage, { childList: true, characterData: true, attributes: true, subtree: true });
@@ -601,6 +574,43 @@
     const ids = sessionLineage(session);
     return readResources().filter(resource => resource && !resource.deleted && !resource.archived && Array.isArray(resource.linkedSessionIds) && resource.linkedSessionIds.some(id => ids.has(String(id))));
   }
+
+  function renderRecommendedResources(host, session) {
+    const section = document.createElement("section"); section.className = "gco-drawer-recommended-resources";
+    const heading = document.createElement("h4"); heading.textContent = "Recommended for this topic";
+    section.appendChild(heading);
+    let data = null;
+    try { data = window.GCOTopicResourceCatalog?.getForSession?.(session) || null; } catch (_) { data = null; }
+    const items = Array.isArray(data?.items) ? data.items.slice(0, 3) : [];
+    if (!items.length) {
+      const empty = document.createElement("p"); empty.textContent = "No verified recommendation is mapped for this exact subject and topic yet. Your saved links are still available below."; section.appendChild(empty);
+      host.appendChild(section); return;
+    }
+    const list = document.createElement("div"); list.className = "gco-drawer-resource-list";
+    items.forEach(item => {
+      let url = "";
+      try { const parsed = new URL(String(item.url || "")); if (["https:", "http:"].includes(parsed.protocol) && !parsed.username && !parsed.password) url = parsed.href; } catch (_) { url = ""; }
+      if (!url) return;
+      const row = document.createElement("article"); row.className = "gco-drawer-recommended-item";
+      const match = document.createElement("small"); match.className = "gco-drawer-resource-match"; match.textContent = `${item.match || "Topic resource"} · ${item.role || "Recommended resource"}`;
+      const link = document.createElement("a"); link.className = "gco-drawer-resource"; link.href = url; link.target = "_blank"; link.rel = "noopener noreferrer";
+      const title = document.createElement("strong"); title.textContent = item.title || "Open recommended resource";
+      link.appendChild(title);
+      const description = document.createElement("p"); description.textContent = item.description || "Check that the resource matches your exact course and topic before using it.";
+      row.append(match, link, description);
+      if (typeof window.GCOTopicResourceCatalog?.saveToLibrary === "function" && typeof window.setCollection === "function" && typeof window.getCollection === "function") {
+        const save = document.createElement("button"); save.type = "button"; save.className = "btn secondary small gco-drawer-save-resource"; save.textContent = "＋ Save to Resource Centre";
+        save.addEventListener("click", () => window.GCOTopicResourceCatalog.saveToLibrary(item, session, save));
+        row.appendChild(save);
+      }
+      list.appendChild(row);
+    });
+    if (list.childElementCount) section.appendChild(list);
+    else { const empty = document.createElement("p"); empty.textContent = "No usable resource links were returned for this topic."; section.appendChild(empty); }
+    const note = document.createElement("p"); note.className = "gco-drawer-resource-disclaimer"; note.textContent = "Check the exact qualification and topic. External provider content and access conditions can change."; section.appendChild(note);
+    host.appendChild(section);
+  }
+
   function renderDrawerResources(host, session) {
     const section = document.createElement("section"); section.className = "gco-drawer-resources";
     const heading = document.createElement("h4"); heading.textContent = "Linked resources";
@@ -650,6 +660,7 @@
     if (qualification) { const course = document.createElement("p"); course.className = "gco-session-topic-detail"; course.textContent = qualification; drawer.appendChild(course); }
     if (session.examDate) { const exam = document.createElement("p"); exam.className = "gco-session-topic-detail"; exam.textContent = `Target exam: ${session.examDate}`; drawer.appendChild(exam); }
     if (session.topicDetail) { const explanation = document.createElement("p"); explanation.className = "gco-session-topic-detail"; explanation.textContent = session.topicDetail; drawer.appendChild(explanation); }
+    renderRecommendedResources(drawer, session);
 
     if (session.status !== "completed") {
       const api = window.GCOCoordinatedRelease;
@@ -852,7 +863,7 @@
     observe("#gcoStudyActivityDashboard", dashboard => {
       $("#gcoExportStudyReport", dashboard)?.remove();
       const note = $(".gco-study-evidence-note", dashboard);
-      if (note) text(note, "Study time and achieved sessions show measured activity. Topic understanding is separate and is only reflected where learning evidence or practice results have actually been recorded.");
+      if (note) text(note, "Tracked time and achieved sessions record study activity, not proof of learning. Topic understanding is shown separately only when an outcome or marked practice result is recorded.");
       const oldSubjects = $(".gco-study-subject-head p", dashboard);
       if (oldSubjects) text(oldSubjects, "Measured time and topics worked on — not predicted grades.");
       const legacyEvidence = $("#gcoLearningEvidence");
@@ -995,26 +1006,25 @@
       status?.classList.remove("is-error");
       window.setTimeout(() => {
         if (dialog.isConnected) return;
+        // Keep the student's selected library filters and search unchanged.
+        // The Resource Centre save handler switches to the active library and
+        // tells the student when those existing filters hide the new record.
         editingResourceId = "";
-        const search = $("#rcSearch"), subjectFilter = $("#rcSubjectFilter"), typeFilter = $("#rcTypeFilter"), priorityFilter = $("#rcPriorityFilter");
-        if (search && search.value) { search.value = ""; search.dispatchEvent(new Event("input", { bubbles: true })); }
-        if (subjectFilter) { subjectFilter.value = "all"; subjectFilter.dispatchEvent(new Event("change", { bubbles: true })); }
-        if (typeFilter) { typeFilter.value = "all"; typeFilter.dispatchEvent(new Event("change", { bubbles: true })); }
-        if (priorityFilter) { priorityFilter.value = "all"; priorityFilter.dispatchEvent(new Event("change", { bubbles: true })); }
       }, 50);
     }, true);
   }
 
   const RESOURCE_TOPIC_HINTS = Object.freeze({
-    "Maths": ["algebraic fractions", "circle theorems", "simultaneous equations", "quadratic equations", "trigonometry", "probability", "sequences", "vectors", "ratio", "percentages", "indices", "surds", "graphs", "statistics", "geometry", "fractions", "equations"],
-    "Biology": ["cell structure", "osmosis", "diffusion", "enzymes", "infection and response", "photosynthesis", "respiration", "homeostasis", "inheritance", "ecology", "evolution", "nervous system", "organisation"],
-    "Chemistry": ["ionic bonding", "covalent bonding", "metallic bonding", "atomic structure", "periodic table", "rates of reaction", "electrolysis", "chemical changes", "organic chemistry", "energy changes", "moles", "bonding", "acids"],
-    "Physics": ["electricity", "forces", "waves", "energy", "magnetism", "radioactivity", "particles", "motion", "density", "thermal physics", "resistance"],
-    "History": ["germany 1890", "inter-war years", "conflict and tension", "health and the people", "elizabethan england", "cold war", "norman england", "weimar", "nazi germany"],
-    "Business": ["marketing", "finance", "operations", "human resources", "enterprise", "business growth", "external influences", "market research"],
+    "Maths": ["algebraic fractions", "circle theorems", "simultaneous equations", "quadratic equations", "trigonometry", "probability", "sequences", "vectors", "ratio", "percentages", "indices", "surds", "standard form", "bounds", "graphs", "statistics", "transformations", "pythagoras", "fractions", "equations"],
+    "Biology": ["cell structure", "osmosis", "diffusion", "enzymes", "infection and response", "photosynthesis", "respiration", "bioenergetics", "heart", "digestion", "organisation", "homeostasis", "inheritance", "ecology", "evolution", "nervous system"],
+    "Chemistry": ["ionic bonding", "covalent bonding", "metallic bonding", "atomic structure", "periodic table", "rates of reaction", "electrolysis", "chemical changes", "organic chemistry", "chemical analysis", "atmosphere", "using resources", "energy changes", "moles", "bonding", "acids"],
+    "Physics": ["electricity", "forces", "waves", "energy", "magnetism", "radioactivity", "particle model", "particles", "space physics", "motion", "density", "thermal physics", "resistance"],
+    "History": ["germany 1890", "inter-war years", "conflict and tension", "health and the people", "elizabethan england", "cold war", "norman england", "weimar", "nazi germany", "nhs", "black death"],
+    "Business": ["marketing", "finance", "operations", "human resources", "enterprise", "business growth", "external influences", "market research", "cash flow", "break even"],
     "Geography": ["tectonic hazards", "weather hazards", "ecosystems", "urban issues", "resource management", "rivers", "coasts", "development"],
     "Computer Science": ["algorithms", "programming", "networks", "cyber security", "data representation", "hardware", "software"],
-    "English Language": ["language paper", "creative writing", "non-fiction", "transactional writing", "reading analysis"],
+    "IT / Digital IT": ["digital systems", "user interfaces", "data protection", "spreadsheets", "cyber security", "database"],
+    "English Language": ["language paper", "creative writing", "non-fiction", "transactional writing", "reading analysis", "language analysis", "paper 1 question 2", "paper 2 question 3"],
     "English Literature": ["macbeth", "a christmas carol", "an inspector calls", "power and conflict", "love and relationships", "unseen poetry"]
   });
   function inferResourceDetails(url, title) {

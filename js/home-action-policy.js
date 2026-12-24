@@ -186,7 +186,7 @@
       const title = doc.createElement("h2");
       title.id = "gcoHomeNeedsAttentionTitle";
       const description = doc.createElement("p");
-      description.textContent = "Review these sessions, mark them complete or reschedule them. They remain visible until you deal with them.";
+      description.textContent = "Review or reschedule these sessions. Session achievement is recorded automatically when the planned study time is completed.";
       intro.append(kicker, title, description);
       const link = doc.createElement("a");
       link.href = "timetable.html";
@@ -265,7 +265,6 @@
     }
     const sessions = Array.isArray(model.sessions) ? model.sessions : [];
     const candidates = sessions.map(session => candidateFor(session, now)).filter(Boolean);
-    const attentionCount = candidates.filter(item => item.status !== "planned").length;
     const next = pickNextAction(sessions, now);
 
     if (next) {
@@ -288,12 +287,6 @@
         action.textContent = "Plan my next session →";
       }
     }
-
-    // Re-purpose the old resource-count tile for actionable outstanding work.
-    const attentionValue = doc.getElementById("gcoMetricResources");
-    if (attentionValue) attentionValue.textContent = String(attentionCount);
-    const attentionLabel = attentionValue && attentionValue.parentElement && attentionValue.parentElement.querySelector("span");
-    if (attentionLabel) attentionLabel.textContent = "Needs attention";
 
     renderNeedsAttention(doc, sessions, now);
     renderUpcomingSessions(doc, sessions, now);

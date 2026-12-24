@@ -86,8 +86,12 @@
   };
   const saveLedger = (entries, data = readProgress()) => {
     if (!data) return false;
-    data.studyActivity = { version: LEDGER_VERSION, entries: entries.map(normaliseEntry) };
-    data.studyActivity.updatedAt = new Date().toISOString();
+    data.studyActivity = {
+      ...(data.studyActivity && typeof data.studyActivity === "object" ? data.studyActivity : {}),
+      version: LEDGER_VERSION,
+      entries: entries.map(normaliseEntry),
+      updatedAt: new Date().toISOString()
+    };
     return writeProgress(data);
   };
   const sumDaily = entries => ActivityCore ? ActivityCore.sumDaily(entries) : {};
@@ -217,7 +221,20 @@
       manualComplete.tabIndex = -1;
     }
     const old = card.querySelector(".gco-study-activity");
-    if (old && old.dataset.sessionId === String(session.id)) return;
+    if (old && old.dataset.sessionId === String(session.id)) {
+      const current = entry || displayEntry;
+      const detail = old.querySelector(".gco-study-activity-detail");
+      const button = old.querySelector(".gco-study-activity-button");
+      const status = old.querySelector(".gco-study-activity-status");
+      if (detail) detail.textContent = `${formatDuration(current.focusSeconds)} tracked of ${formatDuration(current.targetSeconds)} planned`;
+      if (button) {
+        button.textContent = activeSessionId === String(session.id) ? "Pause study session" : current.state === "paused" ? "Resume study session" : "Start study session";
+        button.disabled = current.state === "completed" || current.state === "needs-sync";
+        button.dataset.remainingSeconds = String(Math.max(0, current.targetSeconds - current.focusSeconds));
+      }
+      if (status) status.textContent = current.state === "completed" ? "Session achieved · recorded automatically." : current.state === "needs-sync" ? current.syncMessage || "Session completion needs to sync." : current.state === "paused" ? "Paused — your recorded time is saved." : "Time counts only while this study timer is running in the foreground.";
+      return;
+    }
     old?.remove();
     const wrap = document.createElement("section");
     wrap.className = "gco-study-activity";
@@ -301,9 +318,6 @@
   function installTimetable() {
     const host = $("weeklySchedule");
     if (!host) return;
-    const sessionDetails = document.querySelector(".gco-session-details");
-    const sessionSummary = sessionDetails?.querySelector(":scope > summary");
-    if (sessionSummary) sessionSummary.textContent = "Open sessions to start a study timer, view learning guidance and manage resources";
     const renderAll = (initialPageLoad = false) => {
       const model = readModel();
       const data = readProgress();
@@ -318,6 +332,13 @@
           // timer. DOM updates during this visit must never pause a live timer.
           entry.state = "paused"; entry.lastStartedAt = ""; entry.pauseReason = "page reloaded";
           saveLedger(data.studyActivity.entries, data);
+        }
+        if (entry && ActivityCore?.syncTargetDuration?.(entry, session.durationMinutes)) {
+          saveLedger(data.studyActivity.entries, data);
+          if (entry.state === "paused" && entry.focusSeconds >= entry.targetSeconds) {
+            finishSession(session.id);
+            return;
+          }
         }
         if (entry?.state === "needs-sync" && completeWithPlanner(entry)) {
           entry.state = "completed"; entry.completedAt ||= new Date().toISOString();

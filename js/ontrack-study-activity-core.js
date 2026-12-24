@@ -30,15 +30,38 @@
     if (!Number.isFinite(start) || start <= 0) return 0;
     return Math.max(0, Math.floor((Number(now) - start) / 1000));
   }
+  function syncTargetDuration(entry, durationMinutes) {
+    if (!entry || !["active", "paused"].includes(entry.state)) return false;
+    const minutes = Number(durationMinutes);
+    if (!Number.isFinite(minutes) || minutes <= 0) return false;
+    const targetSeconds = Math.max(60, Math.min(14400, Math.round(minutes * 60)));
+    if (Number(entry.targetSeconds) === targetSeconds) return false;
+    entry.targetSeconds = targetSeconds;
+    entry.updatedAt = new Date().toISOString();
+    return true;
+  }
   function applyFocusCheckpoint(entry, now = Date.now()) {
     if (!entry || entry.state !== "active" || !entry.lastStartedAt) return 0;
-    const elapsed = elapsedSeconds(entry.lastStartedAt, now);
+    const start = typeof entry.lastStartedAt === "number" ? entry.lastStartedAt : Date.parse(String(entry.lastStartedAt));
+    const elapsed = Number.isFinite(start) && start > 0 ? Math.max(0, Math.floor((Number(now) - start) / 1000)) : 0;
     const remaining = Math.max(0, Number(entry.targetSeconds || 0) - Number(entry.focusSeconds || 0));
     const added = Math.min(elapsed, remaining);
     if (added > 0) {
-      const date = localISO(new Date(now));
-      entry.dailySeconds = entry.dailySeconds && typeof entry.dailySeconds === "object" ? entry.dailySeconds : {};
-      entry.dailySeconds[date] = (Number(entry.dailySeconds[date]) || 0) + added;
+      entry.dailySeconds = entry.dailySeconds && typeof entry.dailySeconds === "object" && !Array.isArray(entry.dailySeconds) ? entry.dailySeconds : {};
+      // Split a checkpoint at local midnight. A timer left active across the
+      // day boundary must not assign the previous day's focus to the new day.
+      let cursor = start;
+      let secondsLeft = added;
+      while (secondsLeft > 0) {
+        const current = new Date(cursor);
+        const nextMidnight = new Date(current.getFullYear(), current.getMonth(), current.getDate() + 1).getTime();
+        const untilMidnight = Math.max(1, Math.ceil((nextMidnight - cursor) / 1000));
+        const chunk = Math.min(secondsLeft, untilMidnight);
+        const date = localISO(current);
+        entry.dailySeconds[date] = (Number(entry.dailySeconds[date]) || 0) + chunk;
+        cursor += chunk * 1000;
+        secondsLeft -= chunk;
+      }
       entry.focusSeconds = (Number(entry.focusSeconds) || 0) + added;
     }
     entry.lastStartedAt = new Date(now).toISOString();
@@ -96,5 +119,5 @@
       subjects: [...bySubject.values()].sort((a, b) => b.seconds - a.seconds)
     };
   }
-  return Object.freeze({ localISO, parseISO, shiftISO, weekStart, elapsedSeconds, applyFocusCheckpoint, sumDaily, currentStreak, weekSeconds, formatDuration, aggregate });
+  return Object.freeze({ localISO, parseISO, shiftISO, weekStart, elapsedSeconds, syncTargetDuration, applyFocusCheckpoint, sumDaily, currentStreak, weekSeconds, formatDuration, aggregate });
 });

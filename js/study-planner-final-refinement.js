@@ -434,25 +434,6 @@
     }
   }
 
-  function renderGuide(card, session, guide, key) {
-    if (card.dataset.gcoTopicGuideKey === key && card.querySelector(".gco-precise-topic-guide")) return;
-    $$(".session-steps", card).forEach(node => node.remove());
-    const panel = makeElement("details", "session-steps phase3-session-steps gco-precise-topic-guide");
-    panel.open = false;
-    panel.dataset.gcoInitiallyCollapsed = "true";
-    panel.appendChild(makeElement("summary", "", `Exactly what to do: ${clean(session.topic, 90)}`));
-    panel.appendChild(makeElement("p", "phase3-focus-line", `${clean(session.subject)} · ${clean(session.topic)}${session.examBoard ? ` · ${clean(session.examBoard, 40)}` : ""}`));
-    const list = makeElement("ol", "topic-guide-steps");
-    guide.steps.forEach(step => list.appendChild(makeElement("li", "", step)));
-    panel.appendChild(list);
-    const actions = card.querySelector(".session-actions");
-    if (actions) card.insertBefore(panel, actions);
-    else card.appendChild(panel);
-    card.dataset.gcoTopicGuideKey = key;
-    card.dataset.refinedGuideKey = key;
-    card.dataset.phase3Key = key;
-  }
-
   function renderResources(card, session, pack, board, key) {
     if (card.dataset.gcoTopicResourceKey === key && card.querySelector(".gco-topic-resource-panel")) return;
     $$(".session-resources", card).forEach(node => node.remove());
@@ -531,7 +512,9 @@
       // replace the more precise guide or reopen its collapsed section.
       const guideKey = [session.id, session.durationMinutes, session.subject, session.topic, board].join("|");
       const resourceKey = [guideKey, pack?.id || "unmapped"].join("|");
-      renderGuide(card, session, { steps }, guideKey);
+      // Preserve the stored step data for older records, but leave the live
+      // calendar focused on session details and directly useful resource links.
+      card.querySelectorAll(".session-steps").forEach(node => node.remove());
       renderResources(card, session, pack && (!pack.board || board === pack.board) ? pack : null, board, resourceKey);
       collapseExpanders(card);
     });

@@ -152,7 +152,7 @@
     const planned = all.filter(s => s.status === "planned"), completed = all.filter(s => s.status === "completed"), missed = all.filter(s => s.status === "missed");
     const next = pickNextSession(d.sessions, now);
     const rate = all.length ? Math.round(completed.length / all.length * 100) : 0;
-    const metrics = { gcoMetricPlanned: planned.length, gcoMetricCompleted: completed.length, gcoMetricResources: d.resources.length, gcoMetricStreak: streak(d.progress), gcoMetricRate: rate + "%", gcoMetricMinutes: completed.reduce((n, s) => n + duration(s), 0) + "m", gcoWeekResourceCount: d.resources.length, gcoWeekCompletedCount: completed.length };
+    const metrics = { gcoMetricPlanned: planned.length, gcoMetricCompleted: completed.length, gcoMetricResources: d.resources.length, gcoMetricStreak: streak(d.progress), gcoMetricRate: rate + "%", gcoMetricMinutes: completed.reduce((n, s) => n + duration(s), 0) + "m", gcoWeekCompletedCount: completed.length };
     Object.entries(metrics).forEach(([id, value]) => { const e = document.getElementById(id); if (e) e.textContent = value; });
     const bar = document.getElementById("gcoWeekProgress"); if (bar) bar.style.width = rate + "%";
     const cap = document.getElementById("gcoWeekProgressText"); if (cap) cap.textContent = completed.length + " of " + all.length + " sessions counted this week completed";
@@ -175,13 +175,7 @@
     }
     const status = document.getElementById("gcoHomeStatus");
     if (status) status.textContent = missed.length ? "A missed session needs attention" : (next?.status === "overdue" ? "A planned session is overdue" : (next ? "Your next session" : (d.sessions.length ? "No upcoming session scheduled" : "Start with a plan")));
-    const context = document.getElementById("gcoHomeContext");
-    if (context) {
-      if (!d.subjects.length) context.textContent = "Start with your subjects and exam boards. Your plan is stored in this browser; export backups before changing device.";
-      else if (missed.length) context.textContent = missed.length + " session(s) marked missed this week need rescheduling or a conscious decision to leave them. Keep the plan realistic.";
-      else if (!d.resources.length) context.textContent = "Your plan is in place. Save the third-party resources you actually use, then attach them to the right topic sessions.";
-      else context.textContent = "Your plan, saved resources and completed sessions are connected. Use the timetable to act, then review progress.";
-    }
+
   }
 
   function escapeText(value) {
@@ -339,7 +333,9 @@
   }
 
   function ensureLearningEvidenceModule() {
-    if (!document.getElementById("quickActions") || document.getElementById("gcoLearningEvidenceLoader")) return;
+    const hasProgressWorkspace = Boolean(document.getElementById("progressPage"));
+    const hasLegacyProgressAnchor = Boolean(document.getElementById("quickActions"));
+    if ((!hasProgressWorkspace && !hasLegacyProgressAnchor) || document.getElementById("gcoLearningEvidenceLoader")) return;
     const script = document.createElement("script");
     script.id = "gcoLearningEvidenceLoader";
     script.src = "js/ontrack-learning-evidence.js";

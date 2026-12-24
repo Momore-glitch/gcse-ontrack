@@ -30,6 +30,8 @@
     "Geography", "Computer Science", "Religious Studies"
   ];
   const BOARDS = ["AQA", "Pearson Edexcel", "OCR", "Eduqas", "WJEC", "CCEA", "Pearson BTEC"];
+  // Only expose AQA's published historic-environment sites. AQA's Autumn
+  // 2026 History update has now announced the 2029 sites as well as 2027/28.
   const HISTORY_SITES = Object.freeze({
     "2027": { BA: "The Battle of Hastings", BB: "The Battle of Stirling Bridge", BC: "The Spanish Armada", BD: "The Dutch Raid on the Medway, June 1667" },
     "2028": { BA: "The White Tower", BB: "Acton Burnell Castle", BC: "Kenilworth Castle", BD: "St Paul's Cathedral" },
@@ -297,20 +299,65 @@
   function sessionSteps(duration, topic, sessionType = "retrieval") {
     const total = Math.max(5, Number(duration) || 25);
     const focus = clean(topic, 110);
+    const type = ["fundamentals", "guided-application", "exam-practice"].includes(sessionType) ? sessionType : "retrieval";
+    const threeStepTasks = {
+      fundamentals: [
+        `Identify the definition, prerequisite or method you need for ${focus}.`,
+        `Rebuild the idea from one clear explanation and a worked example.`,
+        "Try a short scaffolded question, then correct the missing step."
+      ],
+      "guided-application": [
+        `Recall the key idea or method for ${focus} without notes.`,
+        `Follow a worked example, explaining why each step is used.`,
+        "Complete a similar question independently, then mark and correct it."
+      ],
+      "exam-practice": [
+        `Recall the facts, formulae or argument structure relevant to ${focus}.`,
+        `Plan an answer to an exam-style question, using its command word and marks.`,
+        "Complete or check the timed answer, mark it and identify one lost-mark reason."
+      ],
+      retrieval: [
+        `Retrieve the key knowledge for ${focus} without notes.`,
+        `Explain the main idea or method for ${focus} from memory.`,
+        "Check the explanation, correct gaps and record what needs another look."
+      ]
+    };
+    const fourStepTasks = {
+      fundamentals: [
+        `Identify the prerequisite knowledge or definition you need for ${focus}.`,
+        `Relearn the core idea using a clear explanation and one worked example.`,
+        `Complete scaffolded questions on ${focus}, then attempt one without prompts.`,
+        "Mark each attempt, write the missing step and record the correction to revisit."
+      ],
+      "guided-application": [
+        `Retrieve the key idea or method for ${focus} without notes.`,
+        `Study a worked example and explain why each step or method is appropriate.`,
+        `Complete independent exam-style questions or a practical task on ${focus}.`,
+        "Mark the work, correct errors and record any remaining misconception."
+      ],
+      "exam-practice": [
+        `Recall the facts, formulae or argument structure relevant to ${focus}.`,
+        `Read the command word and marks; plan a focused response to ${focus}.`,
+        `Complete a timed exam-style question on ${focus} without notes.`,
+        "Mark against the mark scheme, identify lost marks and redo the weakest part."
+      ],
+      retrieval: [
+        `Retrieve the key knowledge for ${focus} without notes.`,
+        `Review only the gaps and explain the essential ideas for ${focus}.`,
+        `Apply the knowledge to exam-style questions or a practical task on ${focus}.`,
+        "Mark the work, correct errors and record the next improvement."
+      ]
+    };
     if (total < 15) {
       const parts = allocateMinutes(total, [0.2, 0.5, 0.3]);
-      return [`${parts[0]} min — Recall the key facts or method for ${focus}.`, `${parts[1]} min — Complete one focused practice task on ${focus}.`, `${parts[2]} min — Check the result and correct one mistake.`];
+      return threeStepTasks[type].map((task, index) => `${parts[index]} min — ${task}`);
     }
-    const parts = allocateMinutes(total, total < 25 ? [0.2, 0.5, 0.3] : [0.18, 0.27, 0.35, 0.2]);
-    const tasks = total < 25
-      ? [`Retrieve the key knowledge for ${focus} without notes.`, `Apply it to a worked example or exam-style task on ${focus}.`, "Mark the answer, correct errors and record what needs another look."]
-      : [
-        `Retrieve the key knowledge for ${focus} without notes.`,
-        `Review the essential ideas and explain the method or process for ${focus}.`,
-        sessionType === "exam-practice" ? `Complete a timed exam-style question on ${focus}.` : `Apply the knowledge to exam-style questions or a practical task on ${focus}.`,
-        "Mark the work, correct errors and record the next improvement."
-      ];
-    return tasks.map((task, index) => `${parts[index]} min — ${task}`);
+    if (total < 25) {
+      const parts = allocateMinutes(total, [0.2, 0.5, 0.3]);
+      return threeStepTasks[type].map((task, index) => `${parts[index]} min — ${task}`);
+    }
+    const parts = allocateMinutes(total, [0.18, 0.27, 0.35, 0.2]);
+    return fourStepTasks[type].map((task, index) => `${parts[index]} min — ${task}`);
   }
 
   function evidencePriority(records, subject, topics, today = localISO()) {
@@ -408,6 +455,28 @@
     const normalized = rawTopics.map(item => item.toLocaleLowerCase());
     if (new Set(normalized).size !== rawTopics.length) throw new Error(`${subjectName}: remove duplicate topics.`);
     return rawTopics;
+  }
+
+  function compactCourseTopicEntries(rawTopics, maxLength = 120) {
+    let core = typeof window !== "undefined" ? window.GCOFeedbackRefinementCore : null;
+    if (!core && typeof require === "function") {
+      try { core = require("./ontrack-feedback-refinement-core.js"); } catch (_) { core = null; }
+    }
+    const counts = new Map();
+    return (Array.isArray(rawTopics) ? rawTopics : []).map(raw => {
+      const full = String(raw == null ? "" : raw).replace(/[\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim();
+      const baseEntry = core?.compactCourseTopic ? core.compactCourseTopic(full, maxLength) : {
+        label: full.length <= maxLength ? full : `${full.slice(0, Math.max(1, maxLength - 1)).replace(/\s+\S*$/, "").replace(/[,:;—–-]+$/, "").trim()}…`,
+        detail: full
+      };
+      const base = String(baseEntry.label || "").replace(/;/g, ",").trim();
+      const key = base.toLocaleLowerCase();
+      const count = (counts.get(key) || 0) + 1;
+      counts.set(key, count);
+      if (count === 1) return { label: base, detail: baseEntry.detail || full };
+      const suffix = ` · ${count}`;
+      return { label: `${base.slice(0, Math.max(1, maxLength - suffix.length))}${suffix}`, detail: baseEntry.detail || full };
+    }).filter(item => item.label.length >= 2 && item.label.length <= maxLength);
   }
 
   function historyEnvironmentTopics(year, site) {
@@ -513,6 +582,58 @@
       }
     }
     return { sessions: generated, cursors, slots, subjects: ordered, assignedCounts };
+  }
+
+  // Generate each selected subject from its own topic mode, purpose and date slots.
+  // Existing and already-generated sessions are included in each subsequent pass,
+  // so clashes are detected across subject tabs before anything is saved.
+  function prepareSubjectPlans(options = {}) {
+    const now = options.now instanceof Date ? options.now : new Date();
+    const subjectPlans = Array.isArray(options.subjectPlans) ? options.subjectPlans : [];
+    const existingSessions = Array.isArray(options.existingSessions) ? options.existingSessions : [];
+    const evidence = Array.isArray(options.evidence) ? options.evidence : [];
+    const activity = Array.isArray(options.activity) ? options.activity : [];
+    const cursors = { ...(options.cursors || {}) };
+    const sessions = [];
+    const subjects = [];
+
+    for (let index = 0; index < subjectPlans.length; index += 1) {
+      const entry = subjectPlans[index] || {};
+      const subject = entry.subject;
+      const name = clean(subject?.name, 60);
+      if (!name) throw new Error(`Subject ${index + 1}: choose a valid subject.`);
+      if (!Array.isArray(entry.slots) || entry.slots.length === 0) {
+        const error = new Error("Add at least one study date and time for this subject.");
+        error.subject = name;
+        throw error;
+      }
+      try {
+        const plan = preparePlanSessions({
+          subjects: [subject],
+          slots: entry.slots,
+          existingSessions: [...existingSessions, ...sessions],
+          evidence,
+          activity,
+          cursors,
+          mode: entry.purpose === "exam" ? "exam" : "weekly",
+          weeklyRotation: false,
+          now,
+          idFactory: typeof options.idFactory === "function"
+            ? slotIndex => options.idFactory(name, slotIndex)
+            : undefined
+        });
+        sessions.push(...plan.sessions);
+        Object.assign(cursors, plan.cursors);
+        subjects.push(subject);
+      } catch (cause) {
+        const error = new Error(cause?.message || `Could not plan ${name}.`);
+        error.subject = name;
+        error.cause = cause;
+        throw error;
+      }
+    }
+    if (!sessions.length) throw new Error("Add at least one study slot across your selected subjects.");
+    return { sessions, cursors, subjects };
   }
 
   function addISODateDays(value, amount) {
@@ -702,22 +823,33 @@
       return null;
     }
   }
-  function removableGeneratedSessions(sessions, nowOrDate = new Date(), protectedIds = []) {
+  function subjectScopeSet(subjectNames) {
+    if (!Array.isArray(subjectNames)) return null;
+    return new Set(subjectNames.map(name => String(name || "").trim().toLowerCase()).filter(Boolean));
+  }
+  function isWithinSubjectScope(session, scope) {
+    return !scope || scope.has(String(session?.subject || "").trim().toLowerCase());
+  }
+  function removableGeneratedSessions(sessions, nowOrDate = new Date(), protectedIds = [], subjectNames = null) {
     if (protectedIds === null) return [];
     const protectedSet = protectedIds instanceof Set ? protectedIds : new Set(protectedIds || []);
+    const scope = subjectScopeSet(subjectNames);
     return (Array.isArray(sessions) ? sessions : []).filter(session =>
       session && session.source === "generated" && session.status === "planned" &&
-      !protectedSet.has(String(session.id)) && isFuturePlannedOccurrence(session, nowOrDate)
+      isWithinSubjectScope(session, scope) && !protectedSet.has(String(session.id)) &&
+      isFuturePlannedOccurrence(session, nowOrDate)
     );
   }
-  function countProtectedGeneratedSessions(sessions, nowOrDate = new Date(), protectedIds = []) {
+  function countProtectedGeneratedSessions(sessions, nowOrDate = new Date(), protectedIds = [], subjectNames = null) {
     // A null ID set means the Resource Centre could not be read. Report no
     // calculated count and leave destructive operations disabled by the caller.
     if (protectedIds === null) return 0;
     const protectedSet = protectedIds instanceof Set ? protectedIds : new Set(protectedIds || []);
+    const scope = subjectScopeSet(subjectNames);
     return (Array.isArray(sessions) ? sessions : []).filter(session =>
       session && session.source === "generated" && session.status === "planned" &&
-      isFuturePlannedOccurrence(session, nowOrDate) && protectedSet.has(String(session.id))
+      isWithinSubjectScope(session, scope) && isFuturePlannedOccurrence(session, nowOrDate) &&
+      protectedSet.has(String(session.id))
     ).length;
   }
   function removablePlannedSessions(sessions, nowOrDate = new Date(), protectedIds = []) {
@@ -989,7 +1121,7 @@
     set("gcoWeekCompletedCount", completed.length);
     set("gcoWeekProgressText", `${completed.length} completed · ${planned.length} planned · ${missed.length} missed this week`);
     const bar = doc.getElementById("gcoWeekProgress"); if (bar) bar.style.width = `${rate}%`;
-    const attention = doc.getElementById("gcoMetricResources");
+    const attention = doc.getElementById("gcoWeekAttentionCount");
     if (attention) attention.textContent = String(attentionCount);
   }
 
@@ -1001,7 +1133,7 @@
       const model = readModel(root.localStorage);
       const title = doc.getElementById("gcoNextTitle"), detail = doc.getElementById("gcoNextDetail"), status = doc.getElementById("gcoHomeStatus"), action = doc.getElementById("gcoNextAction");
       const minuteLabel = doc.querySelector("#gcoMetricMinutes")?.parentElement?.querySelector("span");
-      if (minuteLabel) minuteLabel.textContent = "Scheduled duration in completed sessions";
+      if (minuteLabel) minuteLabel.textContent = "Tracked focus time this week";
       if (!title || !detail || !status || !action) return;
       if (!model) {
         status.textContent = "YOUR NEXT STEP";
@@ -1068,10 +1200,8 @@
     panel.innerHTML = `
       <div class="gco-coordinated-heading"><span class="gco-kicker">PLAN WITH PURPOSE</span><h2>Build your study schedule</h2><p>Choose your subjects, set a purpose, then add the dates and times you can study. ONTRACK checks the timetable before anything is saved.</p></div>
       <form id="gcoCoordinatedForm" novalidate>
-        <section class="gco-planner-step"><h3>1. Choose your subjects</h3><p>Select every course you want to include in this schedule.</p><div id="gcoSubjectChoices" class="gco-subject-choices"></div><div id="gcoCourseSettings" class="gco-course-settings"><p class="gco-muted">Choose a subject to see its qualification settings.</p></div></section>
-        <section class="gco-planner-step"><h3>2. Choose what to study</h3><div class="gco-choice-row"><label><input type="radio" name="gcoTopicMode" value="whole" checked> Whole course</label><label><input type="radio" name="gcoTopicMode" value="specific"> Specific topics</label></div><p id="gcoTopicModeNote" class="gco-muted">Whole-course mode uses the verified course checkpoints currently mapped by ONTRACK. It does not claim complete coverage of every specification subpoint.</p></section>
-        <section class="gco-planner-step"><h3>3. Choose your purpose</h3><div class="gco-choice-row"><label><input type="radio" name="gcoPlanMode" value="weekly" checked> General course study</label><label><input type="radio" name="gcoPlanMode" value="exam"> Prepare for exams</label></div><p class="gco-muted">For exam preparation, add a future exam date beside each selected subject. Every slot must be before the exam date of the subject ONTRACK assigns to it.</p><label class="gco-rotation-choice"><input id="gcoUseWeeklyRotation" type="checkbox" checked> Follow my weekly subject rotation</label><p class="gco-muted">Monday Maths · Tuesday Biology → Chemistry → Physics (or Combined Science) · Wednesday English · Thursday History · Friday Business · Saturday IT · Sunday rest. Turn this off to assign subjects flexibly to your selected dates.</p></section>
-        <section class="gco-planner-step"><div class="gco-step-heading"><div><h3>4. Choose your study dates and times</h3><p class="gco-muted">Add one or more sessions. Every session has one exact date, start time and duration.</p></div><button id="gcoAddSlot" class="btn secondary small" type="button">＋ Add another slot</button></div><div id="gcoStudySlots" class="gco-study-slots"></div><label class="gco-replace-choice"><input id="gcoReplaceFuture" type="checkbox"> Replace future planned sessions previously generated by ONTRACK when I save. Completed, missed, historical and manually added sessions will be kept.</label></section>
+        <section class="gco-planner-step"><h3>Choose your subjects</h3><p>Select each course you want ONTRACK to organise. Every subject has its own qualification, topic focus, study purpose and study dates.</p><div id="gcoSubjectChoices" class="gco-subject-choices"></div><div id="gcoCourseSettings" class="gco-course-settings"><p class="gco-muted">Choose at least one subject to open its individual study settings.</p></div></section>
+        <input id="gcoReplaceFuture" type="checkbox" checked hidden aria-hidden="true" tabindex="-1">
         <div class="gco-planner-actions"><button class="btn" type="submit">Generate my schedule preview →</button><p id="gcoPlannerMessage" class="gco-planner-message" role="status" aria-live="polite"></p></div>
       </form>
       <section id="gcoPlannerPreview" class="gco-planner-preview" hidden></section>
@@ -1079,7 +1209,7 @@
     form.parentNode.insertBefore(panel, form);
 
     const $ = id => doc.getElementById(id);
-    const subjectHost = $("gcoSubjectChoices"), settingsHost = $("gcoCourseSettings"), slotsHost = $("gcoStudySlots"), message = $("gcoPlannerMessage"), preview = $("gcoPlannerPreview");
+    const subjectHost = $("gcoSubjectChoices"), settingsHost = $("gcoCourseSettings"), message = $("gcoPlannerMessage"), preview = $("gcoPlannerPreview");
     const courseNames = [...new Set([...Object.keys(coursePlanner.courses || {}), ...SUBJECTS])];
     let previousModel = readModel(root.localStorage);
     if (previousModel) {
@@ -1099,7 +1229,7 @@
       const blank = doc.createElement("option"); blank.value = ""; blank.textContent = "Choose"; select.appendChild(blank);
       source.forEach(item => { const option = doc.createElement("option"); option.value = item[0]; option.textContent = item[1]; select.appendChild(option); });
     }
-    function makeSlot(slot = {}) {
+    function makeSlot(slot = {}, slotsHost) {
       const row = doc.createElement("div"); row.className = "gco-slot-row";
       const dateLabel = doc.createElement("label"); dateLabel.innerHTML = "<span>Date</span>";
       const date = doc.createElement("input"); date.type = "date"; date.dataset.slotField = "date"; date.min = localISO(); date.value = slot.date || localISO(new Date(Date.now() + 86400000)); dateLabel.appendChild(date);
@@ -1115,7 +1245,7 @@
           row.remove();
           persistDraft();
           setMessage("Study slot removed. Your planner draft has been saved.");
-        } else setMessage("Keep at least one study slot.", true);
+        } else setMessage("Keep at least one study slot for this subject.", true);
       });
       row.append(dateLabel, timeLabel, durationLabel, remove); slotsHost.appendChild(row);
     }
@@ -1125,7 +1255,7 @@
       checkbox.checked = (draft.subjects || []).includes(name);
       const title = doc.createElement("span"); title.textContent = name;
       label.append(checkbox, title); subjectHost.appendChild(label);
-      checkbox.addEventListener("change", renderCourseSettings);
+      checkbox.addEventListener("change", () => { persistDraft(); renderCourseSettings(); });
     }
     function makeTextArea(labelText, name, value = "") {
       const label = doc.createElement("label"); label.className = "gco-field gco-topic-field";
@@ -1135,18 +1265,78 @@
       const feedback = doc.createElement("p"); feedback.className = "gco-topic-validation"; feedback.setAttribute("role", "status"); feedback.setAttribute("aria-live", "polite"); feedback.hidden = true;
       label.append(caption, area, feedback); return label;
     }
+    let activeSubjectTab = "";
+    const subjectKey = value => String(value || "subject").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "subject";
+    function addSubjectChoiceGroup(card, titleText, fieldName, inputName, choices, selectedValue) {
+      const section = doc.createElement("section"); section.className = "gco-subject-config-section";
+      const heading = doc.createElement("h5"); heading.textContent = titleText;
+      const row = doc.createElement("div"); row.className = "gco-subject-choice-row";
+      choices.forEach(([value, labelText]) => {
+        const label = doc.createElement("label"); label.className = "gco-subject-mode-option";
+        const input = doc.createElement("input"); input.type = "radio"; input.name = inputName; input.value = value; input.dataset.field = fieldName; input.checked = value === selectedValue;
+        const copy = doc.createElement("span"); copy.textContent = labelText;
+        label.append(input, copy); row.appendChild(label);
+      });
+      section.append(heading, row); card.appendChild(section);
+      return section;
+    }
+    function readSlotDraft(host) {
+      return [...(host?.querySelectorAll(".gco-slot-row") || [])].map(row => ({
+        date: row.querySelector('[data-slot-field="date"]')?.value || "",
+        start: row.querySelector('[data-slot-field="start"]')?.value || "",
+        duration: Number(row.querySelector('[data-slot-field="duration"]')?.value || 25)
+      }));
+    }
+    function setSubjectTab(subject) {
+      activeSubjectTab = subject;
+      const tab = settingsHost.querySelector(`[data-subject-tab="${subjectKey(subject)}"]`);
+      if (!tab) return;
+      settingsHost.querySelectorAll("[data-subject-tab]").forEach(button => {
+        const active = button === tab;
+        button.classList.toggle("is-active", active);
+        button.setAttribute("aria-selected", active ? "true" : "false");
+        button.tabIndex = active ? 0 : -1;
+      });
+      settingsHost.querySelectorAll(".gco-subject-tab-panel").forEach(panel => {
+        panel.hidden = panel.dataset.subject !== subject;
+      });
+    }
     function renderCourseSettings() {
       const selected = selectedNames(); settingsHost.replaceChildren();
-      if (!selected.length) { const p = doc.createElement("p"); p.className = "gco-muted"; p.textContent = "Choose a subject to see its qualification settings."; settingsHost.appendChild(p); return; }
-      selected.forEach(name => {
+      if (!selected.length) {
+        const p = doc.createElement("p"); p.className = "gco-muted"; p.textContent = "Choose at least one subject to open its individual study settings."; settingsHost.appendChild(p);
+        activeSubjectTab = ""; return;
+      }
+      const tabList = doc.createElement("div"); tabList.className = "gco-subject-tab-list"; tabList.setAttribute("role", "tablist"); tabList.setAttribute("aria-label", "Selected subject settings");
+      const panelList = doc.createElement("div"); panelList.className = "gco-subject-tab-panels";
+      const legacySlots = Array.isArray(draft.slots) ? draft.slots : [];
+      const tomorrow = localISO(new Date(Date.now() + 86400000));
+      selected.forEach((name, selectedIndex) => {
+        const key = subjectKey(name), tabId = `gco-subject-tab-${key}`, panelId = `gco-subject-panel-${key}`;
+        const tab = doc.createElement("button"); tab.type = "button"; tab.className = "gco-subject-tab"; tab.dataset.subjectTab = key; tab.id = tabId; tab.setAttribute("role", "tab"); tab.setAttribute("aria-controls", panelId); tab.textContent = name;
+        tab.addEventListener("click", () => setSubjectTab(name));
+        tab.addEventListener("keydown", event => {
+          const tabs = [...tabList.querySelectorAll('[role="tab"]')];
+          const index = tabs.indexOf(tab);
+          let next = null;
+          if (event.key === "ArrowRight") next = tabs[(index + 1) % tabs.length];
+          else if (event.key === "ArrowLeft") next = tabs[(index - 1 + tabs.length) % tabs.length];
+          else if (event.key === "Home") next = tabs[0];
+          else if (event.key === "End") next = tabs[tabs.length - 1];
+          if (!next) return;
+          event.preventDefault(); next.focus(); next.click();
+        });
+        tabList.appendChild(tab);
+
+        const card = doc.createElement("article"); card.className = "gco-course-card gco-subject-tab-panel"; card.dataset.subject = name; card.id = panelId; card.setAttribute("role", "tabpanel"); card.setAttribute("aria-labelledby", tabId); card.tabIndex = 0;
         const course = coursePlanner.courses[name] || null;
         const saved = savedSubject(name);
         const savedPrefs = savedCoursePrefs(name);
-        const card = doc.createElement("article"); card.className = "gco-course-card"; card.dataset.subject = name;
         const heading = doc.createElement("div"); heading.className = "gco-course-card-heading";
         const h4 = doc.createElement("h4"); h4.textContent = name;
         const scope = doc.createElement("span"); scope.textContent = course ? `${course.qualification} · ${course.code}` : "Manual course setup";
         heading.append(h4, scope); card.appendChild(heading);
+
         const board = doc.createElement("select"); board.dataset.field = "board";
         BOARDS.forEach(value => { const option = doc.createElement("option"); option.value = value; option.textContent = value; board.appendChild(option); });
         board.value = savedPrefs.board || saved.examBoard || course?.board || (name === "IT / Digital IT" ? "Pearson BTEC" : "AQA");
@@ -1160,14 +1350,13 @@
         if (course?.setup === "combinedScience") card.appendChild(addSelect(doc, "AQA Combined Science qualification", "combinedScienceVariant", [["8464","Trilogy · 8464"],["8465","Synergy · 8465"]], savedPrefs.combinedScienceVariant || previousModel?.autoCoursePlanner?.combinedScienceVariant || ""));
         if (course?.setup === "historyOptions") {
           const priorHistory = savedPrefs.historyOptions || previousModel?.autoCoursePlanner?.historyOptions || {};
-          Object.entries(coursePlanner.historyOptions || {}).forEach(([key, values]) => card.appendChild(addSelect(doc, ({period:"Paper 1 · Period study",widerWorld:"Paper 1 · Wider-world depth study",thematic:"Paper 2 · Thematic study",britishDepth:"Paper 2 · British depth study"})[key], `history-${key}`, values, priorHistory[key] || "")));
-          const historicYear = addSelect(doc, "Historic environment exam series", "historicYear", [["2027","2027 exams"],["2028","2028 exams"],["2029","2029 exams"]], savedPrefs.historicYear || saved.historicYear || "2028");
+          Object.entries(coursePlanner.historyOptions || {}).forEach(([keyName, values]) => card.appendChild(addSelect(doc, ({period:"Paper 1 · Period study",widerWorld:"Paper 1 · Wider-world depth study",thematic:"Paper 2 · Thematic study",britishDepth:"Paper 2 · British depth study"})[keyName], `history-${keyName}`, values, priorHistory[keyName] || "")));
+          const historicYear = addSelect(doc, "Historic environment exam series", "historicYear", [["2027","2027 exams"],["2028","2028 exams"],["2029","2029 exams"]], ["2027", "2028", "2029"].includes(savedPrefs.historicYear) ? savedPrefs.historicYear : (["2027", "2028", "2029"].includes(saved.historicYear) ? saved.historicYear : "2028"));
           const historicSite = doc.createElement("label"); historicSite.className = "gco-field"; const historicCaption = doc.createElement("span"); historicCaption.textContent = "Specified historic environment site"; const historicSelect = doc.createElement("select"); historicSelect.dataset.field = "historicSite"; historicSite.append(historicCaption, historicSelect); card.append(historicYear, historicSite);
           const updateSite = () => {
             const option = card.querySelector('[data-field="history-britishDepth"]')?.value || "";
             const year = card.querySelector('[data-field="historicYear"]')?.value || "2028";
-            const sites = HISTORY_SITES[year] || {};
-            const site = sites[option] || "";
+            const site = (HISTORY_SITES[year] || {})[option] || "";
             setSelectOptions(historicSelect, site ? [[site, site]] : []);
             const savedSite = savedPrefs.historicYear === year ? savedPrefs.historicSite : saved.historicYear === year ? saved.historicSite : "";
             historicSelect.value = savedSite === site ? savedSite : site;
@@ -1183,19 +1372,43 @@
           const note = doc.createElement("p"); note.className = "gco-course-note"; note.textContent = "These choices follow AQA English Literature 8702's current set-text and poetry-cluster lists."; card.appendChild(note);
         }
         if (course?.setup === "btecDIT") card.appendChild(addSelect(doc, "BTEC qualification", "itQualification", [["603/7050/6","Pearson BTEC Tech Award Digital Information Technology (2022) · 603/7050/6"]], savedPrefs.itQualification || previousModel?.autoCoursePlanner?.itQualification || ""));
+
+        const topicMode = savedPrefs.topicMode || draft.topicMode || "whole";
+        const purpose = savedPrefs.purpose || draft.purpose || "weekly";
+        addSubjectChoiceGroup(card, "What do you need to study?", "topicMode", `gcoTopicMode-${key}`, [["whole","Whole course"],["specific","Select specific topics"]], topicMode === "specific" ? "specific" : "whole");
+        const topicNote = doc.createElement("p"); topicNote.className = "gco-muted gco-topic-mode-note"; topicNote.dataset.topicModeNote = "true"; card.appendChild(topicNote);
+
         const topicSource = Array.isArray(saved.topics) ? saved.topics.join("\n") : Array.isArray(savedPrefs.topics) ? savedPrefs.topics.join("\n") : "";
-        card.appendChild(makeTextArea("Specific topics (only needed in Specific topics mode)", "topics", topicSource));
-        const exam = doc.createElement("label"); exam.className = "gco-field gco-exam-date"; const examCaption = doc.createElement("span"); examCaption.textContent = "Exam date (required for exam preparation)"; const examInput = doc.createElement("input"); examInput.type = "date"; examInput.dataset.field = "examDate"; examInput.min = localISO(); examInput.value = saved.examDate || ""; exam.append(examCaption, examInput); card.appendChild(exam);
-        settingsHost.appendChild(card);
+        card.appendChild(makeTextArea("Specific topics", "topics", topicSource));
+
+        addSubjectChoiceGroup(card, "How would you like to study this subject?", "planMode", `gcoPurpose-${key}`, [["weekly","General systematic study"],["exam","Targeted study for an exam date"]], purpose === "exam" ? "exam" : "weekly");
+        const exam = doc.createElement("label"); exam.className = "gco-field gco-exam-date"; exam.dataset.examDateField = "true"; const examCaption = doc.createElement("span"); examCaption.textContent = "Exam date (required for targeted study)"; const examInput = doc.createElement("input"); examInput.type = "date"; examInput.dataset.field = "examDate"; examInput.min = localISO(new Date(Date.now() + 86400000)); examInput.value = savedPrefs.examDate || saved.examDate || ""; exam.append(examCaption, examInput); card.appendChild(exam);
+
+        const schedule = doc.createElement("section"); schedule.className = "gco-subject-config-section gco-subject-schedule";
+        const scheduleHead = doc.createElement("div"); scheduleHead.className = "gco-subject-schedule-head";
+        const scheduleTitle = doc.createElement("h5"); scheduleTitle.textContent = "When can you study this subject?";
+        const addSlot = doc.createElement("button"); addSlot.type = "button"; addSlot.className = "btn secondary small gco-add-subject-slot"; addSlot.textContent = "＋ Add study time";
+        scheduleHead.append(scheduleTitle, addSlot);
+        const slotsHost = doc.createElement("div"); slotsHost.className = "gco-study-slots gco-subject-slots"; slotsHost.dataset.subject = name;
+        let savedSlots = Array.isArray(savedPrefs.slots) ? savedPrefs.slots : legacySlots.filter((_, slotIndex) => slotIndex % selected.length === selectedIndex);
+        if (!savedSlots.length) savedSlots = [{ date: tomorrow, start: minutesToTime(17 * 60 + selectedIndex * 30), duration: 25 }];
+        savedSlots.forEach(slot => makeSlot(slot, slotsHost));
+        addSlot.addEventListener("click", () => { makeSlot({}, slotsHost); persistDraft(); });
+        schedule.append(scheduleHead, slotsHost); card.appendChild(schedule);
+
+        panelList.appendChild(card);
       });
+      settingsHost.append(tabList, panelList);
+      if (!selected.includes(activeSubjectTab)) activeSubjectTab = selected[0];
+      setSubjectTab(activeSubjectTab);
       updateTopicMode();
     }
     function validateTopicField(area, force = false) {
       if (!area || area.dataset.field !== "topics") return true;
-      const mode = doc.querySelector('input[name="gcoTopicMode"]:checked')?.value || "whole";
+      const card = area.closest(".gco-course-card");
+      const mode = card?.querySelector('[data-field="topicMode"]:checked')?.value || "whole";
       if (mode !== "specific") return true;
       if (!force && area.dataset.topicTouched !== "true") return true;
-      const card = area.closest(".gco-course-card");
       const name = card?.dataset.subject || "Subject";
       const feedback = area.parentElement?.querySelector(".gco-topic-validation");
       try {
@@ -1209,13 +1422,33 @@
         return false;
       }
     }
-    function updateTopicMode() {
-      const mode = doc.querySelector('input[name="gcoTopicMode"]:checked')?.value || "whole";
-      doc.querySelectorAll(".gco-topic-field").forEach(label => { label.hidden = mode !== "specific"; });
-      $("gcoTopicModeNote").textContent = mode === "whole"
-        ? "Whole-course mode uses the verified course checkpoints currently mapped by ONTRACK. These are syllabus-section checkpoints, not a promise of complete specification-subpoint coverage."
-        : "Use the topic wording from your teacher or official specification. ONTRACK checks each entry for length, unsupported characters and duplicates; it does not independently verify the curriculum content.";
-      if (mode === "specific") settingsHost.querySelectorAll('[data-field="topics"]').forEach(area => validateTopicField(area, false));
+    function updateTopicMode(targetCard = null) {
+      const cards = targetCard ? [targetCard] : [...settingsHost.querySelectorAll(".gco-course-card")];
+      cards.forEach(card => {
+        const mode = card.querySelector('[data-field="topicMode"]:checked')?.value || "whole";
+        const topicLabel = card.querySelector(".gco-topic-field");
+        const picker = card.querySelector(".gco-topic-picker");
+        const hasVerifiedMenu = picker?.dataset.available === "true";
+        const note = card.querySelector("[data-topic-mode-note]");
+        if (topicLabel) {
+          topicLabel.hidden = mode !== "specific" || hasVerifiedMenu;
+          const caption = topicLabel.querySelector("span");
+          if (caption && mode === "specific" && !hasVerifiedMenu) caption.textContent = "Specific topics (manual entry — no verified menu for this course)";
+        }
+        if (picker) picker.hidden = mode !== "specific";
+        if (note) note.textContent = mode === "whole"
+          ? "ONTRACK will organise the currently mapped course checkpoints. This is a structured course route, not a claim that every specification sub-point has been covered."
+          : hasVerifiedMenu
+            ? "Choose topics from this subject's verified menu. ONTRACK will schedule only the topics you select."
+            : "A verified menu is not available for this qualification. Enter the exact topic wording from your teacher or official specification; ONTRACK will not invent topics.";
+        const purpose = card.querySelector('[data-field="planMode"]:checked')?.value || "weekly";
+        const exam = card.querySelector("[data-exam-date-field]");
+        if (exam) exam.hidden = purpose !== "exam";
+        if (mode === "specific") {
+          const area = card.querySelector('[data-field="topics"]');
+          if (area) validateTopicField(area, false);
+        }
+      });
     }
     function readPrefs(card) {
       const read = field => card.querySelector(`[data-field="${field}"]`)?.value || "";
@@ -1249,21 +1482,18 @@
         topics = topics.concat(historyEnvironmentTopics(year, site));
         prefs.historicYear = year; prefs.historicSite = site;
       }
-      return { topics: [...new Set(topics)], board, course, prefs, scope: `${topics.length} mapped checkpoints (not an exhaustive subpoint checklist)` };
+      const compacted = compactCourseTopicEntries([...new Set(topics)]);
+      if (!compacted.length) throw new Error(`${name}: the mapped course did not produce any usable study checkpoints.`);
+      return { topics: compacted.map(item => item.label), board, course, prefs, scope: `${compacted.length} mapped checkpoints (not an exhaustive subpoint checklist)` };
     }
-    function collectSlots() {
-      const result = [...slotsHost.querySelectorAll(".gco-slot-row")].map(row => ({
-        date: row.querySelector('[data-slot-field="date"]').value,
-        start: row.querySelector('[data-slot-field="start"]').value,
-        duration: row.querySelector('[data-slot-field="duration"]').value
-      }));
+    function collectSlots(host) {
+      const result = readSlotDraft(host);
       return validateSlots(result, new Date());
     }
     function persistDraft() {
       const model = readModel(root.localStorage); if (!model) return;
       const selected = selectedNames();
-      const slots = [...slotsHost.querySelectorAll(".gco-slot-row")].map(row => ({ date: row.querySelector('[data-slot-field="date"]').value, start: row.querySelector('[data-slot-field="start"]').value, duration: Number(row.querySelector('[data-slot-field="duration"]').value) }));
-      const coursePrefs = {};
+      const coursePrefs = { ...coursePrefsDraft };
       [...settingsHost.querySelectorAll(".gco-course-card")].forEach(card => {
         const name = card.dataset.subject;
         const fields = fieldName => card.querySelector(`[data-field="${fieldName}"]`)?.value || "";
@@ -1273,20 +1503,23 @@
           historyOptions: prefs.historyOptions, historicYear: fields("historicYear"), historicSite: fields("historicSite"),
           literatureTexts: prefs.literatureTexts, itQualification: fields("itQualification"),
           topics: (fields("topics") || "").split(/[;\n]+/).map(value => value.replace(/[\r\n]+/g, " ").trim()).filter(Boolean),
-          examDate: fields("examDate")
+          examDate: fields("examDate"),
+          topicMode: card.querySelector('[data-field="topicMode"]:checked')?.value || "whole",
+          purpose: card.querySelector('[data-field="planMode"]:checked')?.value || "weekly",
+          slots: readSlotDraft(card.querySelector(".gco-subject-slots"))
         };
       });
       Object.assign(coursePrefsDraft, coursePrefs);
-      model.plannerV2Draft = { subjects: selected, purpose: doc.querySelector('input[name="gcoPlanMode"]:checked')?.value || "weekly", topicMode: doc.querySelector('input[name="gcoTopicMode"]:checked')?.value || "whole", slots, replaceFutureGenerated: Boolean($("gcoReplaceFuture")?.checked), weeklyRotation: Boolean($("gcoUseWeeklyRotation")?.checked), coursePrefs };
+      model.plannerV2Draft = { subjects: selected, purpose: "per-subject", topicMode: "per-subject", slots: [], replaceFutureGenerated: true, weeklyRotation: false, coursePrefs };
       model.plannerV2 = { ...(model.plannerV2 || {}), coursePrefs };
       writeModel(model, root.localStorage);
     }
-    function makePreview(plan, mode, replaceFuture) {
+    function makePreview(plan, mode, replaceFuture, replacementSubjects = null) {
       preview.replaceChildren(); preview.hidden = false;
       const title = doc.createElement("h3"); title.textContent = "Your schedule preview";
       const note = doc.createElement("p"); note.className = "gco-muted"; note.textContent = replaceFuture
-        ? "This preview will replace only future planned sessions previously generated by ONTRACK. Completed, missed, historical and manually added records remain untouched."
-        : "This preview adds these sessions without replacing your existing timetable. Completed, missed and manually added records are preserved.";
+        ? "Saving refreshes future ONTRACK-generated sessions for the selected subject(s) only. Other subjects, completed, missed, historical, manually added and resource-linked sessions stay in your timetable."
+        : "These sessions will be added without replacing existing timetable entries. Your completed, missed and manually added sessions stay in place.";
       const list = doc.createElement("div"); list.className = "gco-preview-list";
       plan.sessions.forEach(session => {
         const card = doc.createElement("article"); card.className = "gco-preview-session";
@@ -1302,8 +1535,8 @@
         const model = readModel(root.localStorage);
         if (!model) { status.textContent = "Your existing planner data could not be read safely. Nothing was saved."; return; }
         const linkedIds = resourceLinkedSessionIds(root.localStorage, model.sessions);
-        const removable = replaceFuture ? removableGeneratedSessions(model.sessions, new Date(), linkedIds) : [];
-        const protectedCount = replaceFuture ? countProtectedGeneratedSessions(model.sessions, new Date(), linkedIds) : 0;
+        const removable = replaceFuture ? removableGeneratedSessions(model.sessions, new Date(), linkedIds, replacementSubjects) : [];
+        const protectedCount = replaceFuture ? countProtectedGeneratedSessions(model.sessions, new Date(), linkedIds, replacementSubjects) : 0;
         const removableIds = new Set(removable.map(item => item.id));
         const retainedSessions = model.sessions.filter(item => !removableIds.has(item.id));
         for (const session of plan.sessions) {
@@ -1333,7 +1566,7 @@
         model.subjects = [...existingSubjects.values()];
         model.plannerV2 = { ...(model.plannerV2 || {}), cursors: plan.cursors, lastGeneratedAt: new Date().toISOString(), purpose: mode };
         if (!writeModel(model, root.localStorage)) { status.textContent = "The browser could not save this schedule. Your previous timetable remains unchanged."; return; }
-        save.disabled = true; status.textContent = `${plan.sessions.length} sessions saved${removable.length ? `; ${removable.length} future planned generated session(s) replaced` : ""}. Completed, missed, historical, manually added and resource-linked sessions were kept${protectedCount ? `, including ${protectedCount} with saved resource links` : ""}${replaceFuture && !linkedIds ? " Resource Centre links could not be checked, so existing sessions were not removed." : ""}.`;
+        save.disabled = true; status.textContent = `${plan.sessions.length} sessions saved${removable.length ? `; ${removable.length} future ONTRACK-generated session(s) for the selected subjects were replaced` : ""}. Other subjects, completed, missed, historical, manually added and resource-linked sessions were kept${protectedCount ? `, including ${protectedCount} with saved resource links` : ""}${replaceFuture && !linkedIds ? " Resource Centre links could not be checked, so existing sessions were not removed." : ""}.`;
         const link = doc.createElement("a"); link.href = "timetable.html"; link.textContent = "Open my updated timetable →"; link.className = "gco-spec-link"; status.appendChild(link);
         root.dispatchEvent(new CustomEvent("gco:plan-updated", { detail: { count: plan.sessions.length } }));
       });
@@ -1343,20 +1576,22 @@
     function generate(event) {
       event.preventDefault(); preview.hidden = true; setMessage("");
       try {
-        const selected = selectedNames(); if (!selected.length) throw new Error("Choose at least one subject.");
+        const selected = selectedNames();
+        if (!selected.length) throw new Error("Choose at least one subject.");
         if (selected.includes("Combined Science") && ["Biology","Chemistry","Physics"].some(name => selected.includes(name))) throw new Error("Choose Combined Science or separate Biology, Chemistry and Physics, not both routes.");
-        const mode = doc.querySelector('input[name="gcoTopicMode"]:checked')?.value || "whole";
-        const purpose = doc.querySelector('input[name="gcoPlanMode"]:checked')?.value || "weekly";
-        const slots = collectSlots();
-        const replaceFuture = Boolean($("gcoReplaceFuture")?.checked);
-        const subjects = selected.map(name => {
+        const replaceFuture = true;
+        const subjectPlans = selected.map(name => {
           const card = [...settingsHost.querySelectorAll(".gco-course-card")].find(item => item.dataset.subject === name);
-          if (!card) throw new Error(`${name}: its course settings could not be read.`);
-          const mapped = topicListFor(card, mode);
+          if (!card) throw new Error(`${name}: its subject settings could not be read.`);
+          const topicMode = card.querySelector('[data-field="topicMode"]:checked')?.value || "whole";
+          const purpose = card.querySelector('[data-field="planMode"]:checked')?.value || "weekly";
+          const slots = collectSlots(card.querySelector(".gco-subject-slots"));
+          const mapped = topicListFor(card, topicMode);
           const enteredExamDate = card.querySelector('[data-field="examDate"]')?.value || "";
           const examDate = examDateForPurpose(purpose, enteredExamDate);
           const mappedQualification = mapped.course && mapped.course.board === mapped.board;
-          return { name, examBoard: mapped.board, topics: mapped.topics, examDate, scope: mapped.scope, tier: mapped.prefs.tiers?.[name] || "", qualification: mappedQualification ? mapped.course.qualification : "", qualificationCode: mappedQualification ? mapped.course.code : "", prefs: mapped.prefs };
+          const subject = { name, examBoard: mapped.board, topics: mapped.topics, examDate, scope: mapped.scope, tier: mapped.prefs.tiers?.[name] || "", qualification: mappedQualification ? mapped.course.qualification : "", qualificationCode: mappedQualification ? mapped.course.code : "", prefs: mapped.prefs };
+          return { subject, slots, purpose };
         });
         const model = readModel(root.localStorage); if (!model) throw new Error("Your saved planner data could not be read safely. No changes were made.");
         const evidenceStore = safeParse(root.localStorage.getItem(EVIDENCE_KEY)) || {};
@@ -1367,25 +1602,29 @@
         const activity = Array.isArray(activityStore?.entries) ? activityStore.entries : [];
         const cursors = { ...(model.plannerV2?.cursors || {}) };
         const linkedIds = resourceLinkedSessionIds(root.localStorage, model.sessions);
-        const removalIds = new Set((replaceFuture ? removableGeneratedSessions(model.sessions, new Date(), linkedIds) : []).map(item => item.id));
+        const replacementSubjects = selected.slice();
+        const removalIds = new Set((replaceFuture ? removableGeneratedSessions(model.sessions, new Date(), linkedIds, replacementSubjects) : []).map(item => item.id));
         const sessionsForPreview = model.sessions.filter(item => !removalIds.has(item.id));
-        const weeklyRotation = Boolean($("gcoUseWeeklyRotation")?.checked);
-        const plan = preparePlanSessions({ subjects, slots, existingSessions: sessionsForPreview, evidence, activity, cursors, mode: purpose, weeklyRotation, now: new Date() });
-        plan.subjects = subjects;
-        setMessage(`Preview ready: ${plan.sessions.length} sessions across ${new Set(plan.sessions.map(item => item.date)).size} date(s). Nothing has been saved yet.`);
-        makePreview(plan, purpose, replaceFuture); persistDraft();
+        const plan = prepareSubjectPlans({ subjectPlans, existingSessions: sessionsForPreview, evidence, activity, cursors, now: new Date() });
+        setMessage(`Preview ready: ${plan.sessions.length} sessions across ${new Set(plan.sessions.map(item => item.date)).size} date(s). Each subject was planned from its own settings. Nothing has been saved yet.`);
+        makePreview(plan, "per-subject", replaceFuture, replacementSubjects); persistDraft();
         preview.scrollIntoView({ behavior: "smooth", block: "start" });
-      } catch (error) { setMessage(error.message || "Could not generate the schedule.", true); }
+      } catch (error) {
+        const messageText = error?.subject && !String(error.message || "").startsWith(`${error.subject}:`)
+          ? `${error.subject}: ${error.message}`
+          : (error.message || "Could not generate the schedule.");
+        setMessage(messageText, true);
+      }
     }
     courseNames.forEach(addSubjectChoice);
-    const priorSlots = Array.isArray(draft.slots) && draft.slots.length ? draft.slots : [{}]; priorSlots.forEach(makeSlot);
-    if (draft.purpose === "exam") doc.querySelector('input[name="gcoPlanMode"][value="exam"]').checked = true;
-    if (draft.topicMode === "specific") doc.querySelector('input[name="gcoTopicMode"][value="specific"]').checked = true;
-    if ($("gcoReplaceFuture")) $("gcoReplaceFuture").checked = Boolean(draft.replaceFutureGenerated);
-    if ($("gcoUseWeeklyRotation")) $("gcoUseWeeklyRotation").checked = draft.weeklyRotation !== false;
-    renderCourseSettings(); updateTopicMode();
+    renderCourseSettings();
     subjectHost.addEventListener("change", persistDraft);
-    settingsHost.addEventListener("change", event => { if (event.target?.dataset.field === "topics") { event.target.dataset.topicTouched = "true"; validateTopicField(event.target, true); } persistDraft(); updateTopicMode(); });
+    settingsHost.addEventListener("change", event => {
+      const card = event.target.closest?.(".gco-course-card");
+      if (event.target?.dataset.field === "topics") { event.target.dataset.topicTouched = "true"; validateTopicField(event.target, true); }
+      if (card && ["topicMode", "planMode", "board", "tier", "combinedScienceVariant", "historicYear", "historicSite", "itQualification"].includes(event.target.dataset.field)) updateTopicMode(card);
+      persistDraft();
+    });
     settingsHost.addEventListener("input", event => {
       if (event.target?.dataset.field === "topics") {
         event.target.dataset.topicTouched = "true";
@@ -1399,11 +1638,9 @@
         validateTopicField(event.target, true);
       }
     });
-    slotsHost.addEventListener("change", persistDraft);
-    doc.querySelectorAll('input[name="gcoPlanMode"],input[name="gcoTopicMode"]').forEach(input => input.addEventListener("change", () => { persistDraft(); updateTopicMode(); }));
-    $("gcoAddSlot").addEventListener("click", () => { makeSlot(); persistDraft(); });
-    $("gcoReplaceFuture").addEventListener("change", persistDraft);
-    $("gcoUseWeeklyRotation").addEventListener("change", persistDraft);
+    settingsHost.addEventListener("change", event => {
+      if (event.target?.matches?.('[data-slot-field]')) persistDraft();
+    });
     $("gcoCoordinatedForm").addEventListener("submit", generate);
   }
 
@@ -1683,7 +1920,7 @@
     const label = doc.querySelector("#gcoScheduleProgress .gco-progress-stats");
     if (label) {
       const minutes = [...label.querySelectorAll("div")].find(item => /minutes/i.test(item.querySelector("span")?.textContent || ""));
-      if (minutes?.querySelector("span")) minutes.querySelector("span").textContent = "Scheduled duration in completed sessions";
+      if (minutes?.querySelector("span")) minutes.querySelector("span").textContent = "Tracked focus time this week";
     }
     function enhanceEvidence() {
       const host = doc.getElementById("gcoLearningEvidence"); if (!host) return false;
@@ -1741,7 +1978,7 @@
     observer.observe(doc.body, { childList: true, subtree: true });
     enhanceEvidence();
     const minuteCaption = [...doc.querySelectorAll(".gco-progress-stats span")].find(item => /minutes completed/i.test(item.textContent || ""));
-    if (minuteCaption) minuteCaption.textContent = "Scheduled duration in completed sessions";
+    if (minuteCaption) minuteCaption.textContent = "Tracked focus time this week";
   }
 
   function install(root) {
@@ -1757,7 +1994,7 @@
   }
 
   return Object.freeze({
-    validateSlots, overlaps, findConflict, sessionSteps, evidencePriority, preparePlanSessions, parseSpecificTopicEntries,
+    validateSlots, overlaps, findConflict, sessionSteps, evidencePriority, preparePlanSessions, prepareSubjectPlans, parseSpecificTopicEntries, compactCourseTopicEntries,
     setTextIfChanged, markRequestedSessionHandled,
     validModel, readModel, writeModel, bootstrapAutoCourseOnlyModel, examDateForPurpose, rankTopicsByEvidence, completeSessionFromActivity,
     historySites: HISTORY_SITES, historyPeriods: HISTORY_PERIODS, historyEnvironmentTopics, requiredPracticalsFor,
