@@ -142,6 +142,24 @@
     doc.body.appendChild(script);
   }
 
+  function installPlannerPolish(doc, current) {
+    if (!new Set(["plan.html", "timetable.html"]).has(current)) return;
+    if (!doc.querySelector('link[data-gco-planner-polish-css="true"]')) {
+      const css = doc.createElement("link");
+      css.rel = "stylesheet";
+      css.href = "css/ontrack-planner-polish.css";
+      css.dataset.gcoPlannerPolishCss = "true";
+      doc.head.appendChild(css);
+    }
+    if (!doc.getElementById("gcoPlannerPolishScript")) {
+      const script = doc.createElement("script");
+      script.id = "gcoPlannerPolishScript";
+      script.src = "js/ontrack-planner-polish.js";
+      script.async = false;
+      doc.body.appendChild(script);
+    }
+  }
+
   function install() {
     const doc = document, current = currentPage();
     installSharedStyles(doc);
@@ -167,6 +185,7 @@
     installInAppResourceViewer(doc, current);
     installResourceAttachmentGuard(doc, current);
     installResourceActivity(doc, current);
+    installPlannerPolish(doc, current);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", install, { once: true });
   else install();
