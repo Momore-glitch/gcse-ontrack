@@ -1,0 +1,198 @@
+/* GCSE ONTRACK — clear per-subject setup and practical phone layout. */
+#gcoCoordinatedPlanner,
+#gcoCoordinatedPlanner * { box-sizing: border-box; }
+#gcoCoordinatedPlanner { min-width: 0; }
+#gcoCoordinatedPlanner .gco-coordinated-heading { max-width: 760px; }
+#gcoCoordinatedPlanner .gco-planner-howto {
+  display: grid; grid-template-columns: minmax(0,1fr); gap: 8px;
+  margin: 14px 0 18px; padding: 14px 16px;
+  border: 1px solid #e8e1d3; border-radius: 12px; background: #fbfaf6;
+}
+#gcoCoordinatedPlanner .gco-planner-howto > strong { color: #33342f; font-size: .91rem; }
+#gcoCoordinatedPlanner .gco-planner-howto ol {
+  display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 7px 22px;
+  margin: 0; padding-left: 20px; color: #62635c; font-size: .79rem; line-height: 1.45;
+}
+#gcoCoordinatedPlanner .gco-subject-choices { grid-template-columns: repeat(auto-fit,minmax(145px,1fr)); }
+#gcoCoordinatedPlanner .gco-subject-choice {
+  display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 48px;
+  margin: 0; padding: 11px 12px; border: 1px solid #e7e1d6; border-radius: 10px;
+  background: #fff; color: #3b3c36; cursor: pointer;
+}
+#gcoCoordinatedPlanner .gco-subject-choice.is-selected,
+#gcoCoordinatedPlanner .gco-subject-choice:has(input:checked) {
+  border-color: #b48b36; background: #faf5e9; color: #654b13;
+}
+#gcoCoordinatedPlanner .gco-subject-choice:focus-within { outline: 2px solid #a9812e; outline-offset: 2px; }
+#gcoCoordinatedPlanner .gco-subject-tab-list {
+  display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px;
+  min-width: 0; padding: 4px 0 10px;
+}
+#gcoCoordinatedPlanner .gco-subject-tab {
+  flex: 0 0 auto; min-height: 42px; padding: 9px 14px;
+  border: 1px solid #e5dfd3; border-radius: 10px;
+  background: #fff; color: #45463f; font: inherit; font-size: .84rem; font-weight: 750;
+  cursor: pointer; box-shadow: none;
+}
+#gcoCoordinatedPlanner .gco-subject-tab:hover { border-color: #c7b58d; background: #fbfaf6; }
+#gcoCoordinatedPlanner .gco-subject-tab.is-active,
+#gcoCoordinatedPlanner .gco-subject-tab[aria-selected="true"] {
+  border-color: #ae8733; background: #f8f2e5; color: #654b13;
+  box-shadow: inset 0 0 0 1px rgba(174,135,51,.12);
+}
+#gcoCoordinatedPlanner .gco-subject-tab:focus-visible,
+#gcoCoordinatedPlanner .gco-subject-mode-option:focus-within {
+  outline: 2px solid #a9812e; outline-offset: 2px;
+}
+#gcoCoordinatedPlanner .gco-subject-tab-panels { display: block; min-width: 0; }
+/* Reset the site-wide text-input dimensions on native selection controls. */
+#gcoCoordinatedPlanner .gco-subject-choice input[type="checkbox"],
+#gcoCoordinatedPlanner .gco-topic-check input[type="checkbox"] {
+  appearance: auto; -webkit-appearance: checkbox; flex: 0 0 18px;
+  display: inline-block; width: 18px !important; min-width: 18px; max-width: 18px;
+  height: 18px !important; min-height: 18px; max-height: 18px;
+  margin: 1px 0 0; padding: 0 !important; border: 0 !important;
+  border-radius: 3px; background: transparent !important; box-shadow: none !important;
+  accent-color: #9b7627; vertical-align: top;
+}
+#gcoCoordinatedPlanner .gco-subject-tab-panel {
+  display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start;
+  gap: 14px; min-width: 0; padding: 17px;
+  border: 1px solid #e7e1d6; border-radius: 14px; background: #fbfaf7;
+}
+#gcoCoordinatedPlanner .gco-subject-tab-panel[hidden] { display: none !important; }
+#gcoCoordinatedPlanner .gco-course-card-heading,
+#gcoCoordinatedPlanner .gco-course-note,
+#gcoCoordinatedPlanner .gco-topic-mode-note,
+#gcoCoordinatedPlanner .gco-topic-field,
+#gcoCoordinatedPlanner .gco-topic-picker,
+#gcoCoordinatedPlanner .gco-spec-link,
+#gcoCoordinatedPlanner .gco-exam-date,
+#gcoCoordinatedPlanner .gco-subject-config-section,
+#gcoCoordinatedPlanner .gco-subject-schedule,
+#gcoCoordinatedPlanner .gco-polish-tier-help,
+#gcoCoordinatedPlanner .gco-polish-variant-help { grid-column: 1 / -1; min-width: 0; }
+#gcoCoordinatedPlanner .gco-course-card-heading {
+  display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+  padding-bottom: 11px; border-bottom: 1px solid #ebe6dc;
+}
+#gcoCoordinatedPlanner .gco-course-card-heading h4 { margin: 0; font-size: 1.08rem; }
+#gcoCoordinatedPlanner .gco-course-card-heading span { color: #75756d; font-size: .78rem; }
+#gcoCoordinatedPlanner .gco-field { min-width: 0; }
+#gcoCoordinatedPlanner .gco-field > span { font-size: .82rem; font-weight: 750; }
+#gcoCoordinatedPlanner .gco-field select,
+#gcoCoordinatedPlanner .gco-field input,
+#gcoCoordinatedPlanner .gco-field textarea,
+#gcoCoordinatedPlanner .gco-slot-row input,
+#gcoCoordinatedPlanner .gco-slot-row select { min-width: 0; max-width: 100%; }
+#gcoCoordinatedPlanner .gco-subject-config-section {
+  margin: 0; padding: 14px; border: 1px solid #e8e2d7; border-radius: 12px; background: #fff;
+}
+#gcoCoordinatedPlanner .gco-subject-config-section > h5 {
+  margin: 0 0 10px; color: #34352f; font-size: .88rem; font-weight: 800;
+}
+#gcoCoordinatedPlanner .gco-subject-choice-row {
+  display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; min-width: 0;
+}
+#gcoCoordinatedPlanner .gco-subject-mode-option {
+  display: flex; align-items: flex-start; gap: 10px; min-width: 0; min-height: 62px;
+  margin: 0; padding: 11px 12px; border: 1px solid #e6e1d7; border-radius: 10px;
+  background: #fff; color: #383932; cursor: pointer;
+}
+#gcoCoordinatedPlanner .gco-subject-mode-option:hover { border-color: #c8b88e; background: #fdfcf9; }
+#gcoCoordinatedPlanner .gco-subject-mode-option.is-selected {
+  border-color: #b48b36; background: #faf5e9; box-shadow: inset 0 0 0 1px rgba(180,139,54,.12);
+}
+#gcoCoordinatedPlanner .gco-subject-mode-option input[type="radio"] {
+  appearance: auto; -webkit-appearance: radio; flex: 0 0 18px;
+  width: 18px !important; min-width: 18px; max-width: 18px; height: 18px;
+  min-height: 18px; margin: 2px 0 0; padding: 0 !important; border: 0 !important;
+  background: transparent !important; box-shadow: none !important; accent-color: #9b7627;
+}
+#gcoCoordinatedPlanner .gco-subject-mode-copy {
+  display: grid; gap: 4px; min-width: 0; color: #393a34; font-size: .84rem; font-weight: 750; line-height: 1.3;
+}
+#gcoCoordinatedPlanner .gco-subject-mode-copy small {
+  display: block; color: #6b6d64; font-size: .73rem; font-weight: 450; line-height: 1.45;
+}
+#gcoCoordinatedPlanner .gco-topic-mode-note,
+#gcoCoordinatedPlanner .gco-course-note,
+#gcoCoordinatedPlanner .gco-polish-tier-help,
+#gcoCoordinatedPlanner .gco-polish-variant-help,
+#gcoCoordinatedPlanner .gco-polish-schedule-help {
+  margin: 0; padding: 10px 11px; border-radius: 8px; background: #f5f3ed;
+  color: #63645c; font-size: .77rem; line-height: 1.5;
+}
+#gcoCoordinatedPlanner .gco-polish-tier-help,
+#gcoCoordinatedPlanner .gco-polish-variant-help { margin-top: -6px; }
+#gcoCoordinatedPlanner .gco-topic-picker { margin: 0; }
+#gcoCoordinatedPlanner .gco-topic-dropdown > summary { min-height: 44px; }
+#gcoCoordinatedPlanner .gco-topic-check-list { max-height: 300px; overscroll-behavior: contain; }
+#gcoCoordinatedPlanner .gco-topic-check[hidden],
+#gcoCoordinatedPlanner .gco-topic-no-results[hidden] { display: none !important; }
+#gcoCoordinatedPlanner .gco-subject-schedule {
+  margin: 0; padding: 14px; border: 1px solid #e8e2d7; border-radius: 12px; background: #fff;
+}
+#gcoCoordinatedPlanner .gco-subject-schedule-head {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+}
+#gcoCoordinatedPlanner .gco-subject-schedule-head h5 { margin: 0; font-size: .88rem; }
+#gcoCoordinatedPlanner .gco-subject-schedule .gco-study-slots { min-width: 0; }
+#gcoCoordinatedPlanner .gco-subject-schedule .gco-slot-row {
+  grid-template-columns: minmax(0,1.1fr) minmax(0,.8fr) minmax(0,.72fr) auto;
+  min-width: 0;
+}
+#gcoCoordinatedPlanner .gco-polish-schedule-help { margin-top: 10px; }
+#gcoCoordinatedPlanner .gco-planner-save-safety-note {
+  margin: 10px 0 0; color: #686960; font-size: .78rem; line-height: 1.5;
+}
+#gcoCoordinatedPlanner .gco-planner-message { overflow-wrap: anywhere; }
+#gcoCoordinatedPlanner .gco-planner-message.is-error { color: #a13d35; }
+
+/* Keep the calendar inside the phone viewport; week view scrolls within itself. */
+body[data-gco-page="timetable"] .gco-calendar-panel-wrap,
+body[data-gco-page="timetable"] #gcoCalendarPanel { min-width: 0; max-width: 100%; }
+body[data-gco-page="timetable"] #gcoCalendarPanel { overflow-x: auto; overscroll-behavior-x: contain; }
+body[data-gco-page="timetable"] #gcoCalendarPanel .gco-calendar-grid[data-view="week"] { min-width: 690px; }
+body[data-gco-page="timetable"] #gcoCalendarPanel .gco-calendar-grid[data-view="day"] { min-width: 0; }
+body[data-gco-page="timetable"] #gcoSessionDrawer { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+
+@media (max-width: 760px) {
+  #gcoCoordinatedPlanner .gco-coordinated-planner { padding: 13px; }
+  #gcoCoordinatedPlanner .gco-planner-howto ol { grid-template-columns: minmax(0,1fr); gap: 5px; }
+  #gcoCoordinatedPlanner .gco-subject-tab-list {
+    flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain;
+    padding: 4px 2px 11px; scrollbar-width: thin;
+  }
+  #gcoCoordinatedPlanner .gco-subject-tab { min-height: 44px; }
+  #gcoCoordinatedPlanner .gco-subject-tab-panel { grid-template-columns: minmax(0,1fr); gap: 12px; padding: 12px; }
+  #gcoCoordinatedPlanner .gco-subject-choice-row { grid-template-columns: minmax(0,1fr); }
+  #gcoCoordinatedPlanner .gco-subject-mode-option { min-height: 0; padding: 12px; }
+  #gcoCoordinatedPlanner .gco-subject-schedule { padding: 12px; }
+  #gcoCoordinatedPlanner .gco-subject-schedule .gco-slot-row { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+  #gcoCoordinatedPlanner .gco-subject-schedule .gco-slot-row label:first-child,
+  #gcoCoordinatedPlanner .gco-subject-schedule .gco-remove-slot { grid-column: 1 / -1; }
+  #gcoCoordinatedPlanner .gco-subject-schedule .gco-remove-slot { width: 100%; }
+  body[data-gco-page="timetable"] .gco-calendar-panel-wrap.has-session-drawer {
+    display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; width: 100%;
+  }
+  body[data-gco-page="timetable"] .gco-calendar-panel-wrap.has-session-drawer > .section-heading,
+  body[data-gco-page="timetable"] .gco-calendar-panel-wrap.has-session-drawer > #gcoCalendarPanel,
+  body[data-gco-page="timetable"] .gco-calendar-panel-wrap.has-session-drawer > #gcoSessionDrawer {
+    grid-column: 1; grid-row: auto; width: 100%; max-width: 100%; min-width: 0;
+  }
+  body[data-gco-page="timetable"] .gco-calendar-panel-wrap.has-session-drawer > #gcoCalendarPanel {
+    max-height: none; overflow-x: auto; overflow-y: visible;
+  }
+  body[data-gco-page="timetable"] .gco-session-drawer {
+    position: static; width: 100%; max-height: none; padding: 14px;
+  }
+  body[data-gco-page="timetable"] .gco-session-drawer-form { grid-template-columns: minmax(0,1fr); }
+  body[data-gco-page="timetable"] .gco-drawer-message,
+  body[data-gco-page="timetable"] .gco-drawer-actions { grid-column: 1; }
+}
+
+@media (max-width: 380px) {
+  #gcoCoordinatedPlanner .gco-course-card-heading span { width: 100%; }
+  #gcoCoordinatedPlanner .gco-subject-tab { padding-inline: 11px; font-size: .79rem; }
+}
