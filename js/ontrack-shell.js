@@ -10,6 +10,7 @@
   const PRODUCT_PAGES = new Set(["index.html", "plan.html", "timetable.html", "progress.html", "resources.html", "mission.html"]);
   const CORE_PAGES = new Set(["index.html", "plan.html", "timetable.html", "progress.html"]);
   const FEEDBACK_PAGES = new Set(["index.html", "plan.html", "timetable.html", "progress.html", "resources.html"]);
+  const RESOURCE_VIEWER_PAGES = new Set([...FEEDBACK_PAGES, "past-papers.html"]);
 
   const currentPage = () => {
     const last = location.pathname.split("/").filter(Boolean).pop() || "index.html";
@@ -98,6 +99,49 @@
     doc.body.append(core, script);
   }
 
+  function installInAppResourceViewer(doc, current) {
+    if (!RESOURCE_VIEWER_PAGES.has(current) || doc.getElementById("gcoInAppResourceViewerScript")) return;
+    if (!doc.querySelector('link[data-gco-in-app-resource-css="true"]')) {
+      const css = doc.createElement("link");
+      css.rel = "stylesheet";
+      css.href = "css/ontrack-in-app-resource-viewer.css";
+      css.dataset.gcoInAppResourceCss = "true";
+      doc.head.appendChild(css);
+    }
+    const script = doc.createElement("script");
+    script.id = "gcoInAppResourceViewerScript";
+    script.src = "js/ontrack-in-app-resource-viewer.js";
+    script.async = false;
+    doc.body.appendChild(script);
+  }
+
+  function installTopicResourceBridge(doc, current) {
+    if (current !== "timetable.html" || doc.getElementById("gcoTopicResourceBridgeScript")) return;
+    const script = doc.createElement("script");
+    script.id = "gcoTopicResourceBridgeScript";
+    script.src = "js/ontrack-topic-resource-bridge.js";
+    script.async = false;
+    doc.body.appendChild(script);
+  }
+
+  function installResourceAttachmentGuard(doc, current) {
+    if (current !== "resources.html" || doc.getElementById("gcoResourceAttachmentGuardScript")) return;
+    const script = doc.createElement("script");
+    script.id = "gcoResourceAttachmentGuardScript";
+    script.src = "js/ontrack-resource-attachment-guard.js";
+    script.async = false;
+    doc.body.appendChild(script);
+  }
+
+  function installResourceActivity(doc, current) {
+    if (current !== "progress.html" || doc.getElementById("gcoResourceActivityScript")) return;
+    const script = doc.createElement("script");
+    script.id = "gcoResourceActivityScript";
+    script.src = "js/ontrack-resource-activity.js";
+    script.async = false;
+    doc.body.appendChild(script);
+  }
+
   function install() {
     const doc = document, current = currentPage();
     installSharedStyles(doc);
@@ -118,7 +162,11 @@
     installCoordinatedRelease(doc, current);
     installStudyActivity(doc, current);
     installResourceSessionLinks(doc, current);
+    installTopicResourceBridge(doc, current);
     installFeedbackRefinements(doc, current);
+    installInAppResourceViewer(doc, current);
+    installResourceAttachmentGuard(doc, current);
+    installResourceActivity(doc, current);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", install, { once: true });
   else install();
