@@ -1029,7 +1029,7 @@
           if (match && [5, 10].includes(Number(match[1]))) durationSelect.value = match[1];
         });
       });
-      observer.observe(schedule, { childList: true, subtree: true });
+      observer.observe(schedule, { childList: true });
       schedule.dataset.phase3Observer = "true";
       enhanceTimetableCards();
     }

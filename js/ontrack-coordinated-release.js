@@ -1849,7 +1849,7 @@
 
     if (weeklyHost && root.MutationObserver) {
       const observer = new root.MutationObserver(() => { refreshCardIds(); focusRequestedSession(); });
-      observer.observe(weeklyHost, { childList: true, subtree: true });
+      observer.observe(weeklyHost, { childList: true });
     }
     doc.addEventListener("click", captureSessionAction, true);
     doc.addEventListener("submit", handleManualSessionSubmit, true);
@@ -1974,9 +1974,25 @@
       if (intro && !intro.dataset.gcoEvidenceNote) { intro.textContent = "Record the result and its evidence. Repeated marks and review dates help prioritise what to revisit; ONTRACK does not treat a single score as proof of mastery."; intro.dataset.gcoEvidenceNote = "true"; }
       return true;
     }
-    const observer = new root.MutationObserver(() => enhanceEvidence());
-    observer.observe(doc.body, { childList: true, subtree: true });
-    enhanceEvidence();
+    const attachEvidenceObserver = () => {
+      const host = doc.getElementById("gcoLearningEvidence");
+      if (!host) return false;
+      enhanceEvidence();
+      const list = host.querySelector("#gcoEvidenceList");
+      if (list && root.MutationObserver && !list.dataset.gcoEnhancementObserver) {
+        const observer = new root.MutationObserver(() => enhanceEvidence());
+        observer.observe(list, { childList: true });
+        list.dataset.gcoEnhancementObserver = "true";
+      }
+      return true;
+    };
+    if (!attachEvidenceObserver() && root.MutationObserver) {
+      const waitRoot = doc.querySelector(".container") || doc.body;
+      const observer = new root.MutationObserver(() => {
+        if (attachEvidenceObserver()) observer.disconnect();
+      });
+      observer.observe(waitRoot, { childList: true, subtree: true });
+    }
     const minuteCaption = [...doc.querySelectorAll(".gco-progress-stats span")].find(item => /minutes completed/i.test(item.textContent || ""));
     if (minuteCaption) minuteCaption.textContent = "Tracked focus time this week";
   }

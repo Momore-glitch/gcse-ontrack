@@ -525,7 +525,7 @@
     const host = $("#weeklySchedule");
     if (!host || host.dataset.gcoTopicRefinementInstalled === "true") return;
     const observer = new MutationObserver(() => enhanceAll());
-    observer.observe(host, { childList: true, subtree: true });
+    observer.observe(host, { childList: true });
     host.dataset.gcoTopicRefinementInstalled = "true";
     enhanceAll();
   }
