@@ -26,7 +26,20 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 0
 
+      - name: Check whether a patch archive exists
+        id: archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -f site-update.zip ]]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "No site-update.zip exists in this push. Importer will finish as a successful no-op."
+          fi
+
       - name: Prepare a clean update branch
+        if: steps.archive.outputs.present == 'true'
         id: branch
         shell: bash
         run: |
@@ -36,6 +49,7 @@ jobs:
           echo "name=$BRANCH" >> "$GITHUB_OUTPUT"
 
       - name: Validate and apply the patch archive
+        if: steps.archive.outputs.present == 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -134,11 +148,13 @@ jobs:
           PY
 
       - name: Set up Node.js
+        if: steps.archive.outputs.present == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: 22
 
       - name: Check JavaScript syntax
+        if: steps.archive.outputs.present == 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -149,9 +165,11 @@ jobs:
           echo "Syntax check passed for ${#files[@]} JavaScript files."
 
       - name: Run the full automated test suite
+        if: steps.archive.outputs.present == 'true'
         run: node --test tests/*.test.cjs
 
       - name: Commit the update branch
+        if: steps.archive.outputs.present == 'true'
         id: commit
         shell: bash
         env:
@@ -169,6 +187,7 @@ jobs:
           git push origin "HEAD:${PATCH_BRANCH}"
 
       - name: Open a pull request for review
+        if: steps.archive.outputs.present == 'true'
         uses: actions/github-script@v7
         env:
           PATCH_BRANCH: ${{ steps.branch.outputs.name }}
