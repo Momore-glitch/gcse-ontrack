@@ -47,9 +47,9 @@
     try { const url = new URL(String(value || "").trim()); return ["http:", "https:"].includes(url.protocol) && !url.username && !url.password ? url.href : ""; }
     catch (_) { return ""; }
   };
-  function renderCard(card, session) {
+  function renderCard(card, session, resourceRows = readResources()) {
     if (!session || session.kind === "break") return;
-    const rows = resourcesForSession(readResources(), session);
+    const rows = resourcesForSession(resourceRows, session);
     const signature = rows.map(item => `${item.id}:${item.lastEdited || item.created || 0}`).join("|");
     let panel = card.querySelector(".gco-rc-session-links");
     if (panel?.dataset.signature === signature) return;
@@ -80,7 +80,7 @@
         const target = all.find(item => item && item.id === resource.id);
         if (!target) return;
         target.linkedSessionIds = unlinkSessionFromResource(target, session);
-        try { writeResources(all); panel.remove(); renderCard(card, session); }
+        try { writeResources(all); panel.remove(); renderCard(card, session, all); }
         catch (error) { console.warn("Could not unlink resource from study session.", error); }
       });
       actions.appendChild(unlink); row.append(info, actions); list.appendChild(row);
@@ -91,9 +91,11 @@
   }
   function renderAll() {
     const model = readModel(); if (!model) return;
+    const sessionsById = new Map(model.sessions.map(item => [String(item?.id || ""), item]));
+    const resourceRows = readResources();
     host.querySelectorAll(".timetable-session-card[data-session-id]").forEach(card => {
-      const session = model.sessions.find(item => String(item.id) === String(card.dataset.sessionId));
-      if (session) renderCard(card, session);
+      const session = sessionsById.get(String(card.dataset.sessionId));
+      if (session) renderCard(card, session, resourceRows);
     });
   }
   renderAll();
@@ -104,7 +106,7 @@
       queued = true;
       requestAnimationFrame(() => { queued = false; renderAll(); });
     });
-    observer.observe(host, { childList: true, subtree: true });
+    observer.observe(host, { childList: true });
   }
   window.GCOResourceSessionLinks = Object.freeze({ renderAll });
 })();

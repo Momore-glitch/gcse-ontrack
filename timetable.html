@@ -10,6 +10,7 @@
 <body>
 <div class="container study-planner-page">
   <nav aria-label="Main navigation"><a href="index.html">Home</a><a href="plan.html">Planner</a><a href="timetable.html">Timetable</a><a href="progress.html">Progress</a><a href="resources.html">Resource Centre</a></nav>
+  <main id="gco-main-content">
   <header id="timetablePage" class="pageHeader"><span class="gco-kicker">YOUR PLAN · LIVE CALENDAR</span><h1>Study calendar</h1><p>See exactly when you are studying. Move a session or adjust its length without rebuilding your whole plan. Use the day view on a phone or the full week view on a larger screen.</p></header>
   <div class="planner-view-switch" aria-label="Planner views"><a class="planner-view" href="plan.html">Build my plan</a><a class="planner-view active" href="timetable.html" aria-current="page">My timetable</a></div>
   <section class="planner-summary panel" aria-live="polite"><div><span class="gco-kicker">SCHEDULE SUMMARY</span><h2 id="timetableTitle">Your timetable is ready to build</h2><p id="timetableDescription" class="muted">Plan a topic session or add one directly to the calendar.</p></div><div class="planner-summary-metrics"><div><strong id="ttSummarySessions">0</strong><span>Planned</span></div><div><strong id="ttSummaryCompleted">0</strong><span>Completed</span></div><div><strong id="ttSummaryMinutes">0</strong><span>Minutes</span></div></div></section>
@@ -33,6 +34,7 @@
     <div id="weeklySchedule" class="weekly-schedule"><div class="empty"><strong>No sessions yet</strong><p>Build your first schedule in the Study Planner.</p><a class="btn" href="plan.html">Build my plan →</a></div></div>
     <div class="actions timetable-footer-actions"><button id="clearGeneratedSessions" class="btn secondary small" type="button">Remove generated sessions</button><button id="clearAllWeeklySessions" class="btn danger small" type="button">Clear all sessions</button></div></div></details>
   </section>
+  </main>
   <footer>GCSE ONTRACK · Your schedule, topic links and personal resources in one place.</footer>
 </div>
 <script src="storage.js"></script>

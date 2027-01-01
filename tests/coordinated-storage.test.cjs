@@ -15,10 +15,43 @@ function loadStorage(seed = {}) {
     clear() { this.values.clear(); }
   }
   const localStorage = new MemoryStorage(seed);
-  const window = { crypto: { randomUUID: () => "test-uuid" } };
-  const document = { addEventListener() {}, querySelectorAll() { return []; }, createElement() { return { set textContent(value) { this._text = value; }, get innerHTML() { return this._text || ""; } }; } };
+  const timers = new Map();
+  const windowListeners = new Map();
+  const documentListeners = new Map();
+  let nextTimerId = 1;
+  const addListener = (listeners, type, callback) => {
+    if (!listeners.has(type)) listeners.set(type, []);
+    listeners.get(type).push(callback);
+  };
+  const window = {
+    crypto: { randomUUID: () => "test-uuid" },
+    setTimeout(callback, delay) { const id = nextTimerId++; timers.set(id, { callback, delay }); return id; },
+    clearTimeout(id) { timers.delete(id); },
+    addEventListener(type, callback) { addListener(windowListeners, type, callback); }
+  };
+  const document = {
+    hidden: false,
+    visibilityState: "visible",
+    addEventListener(type, callback) { addListener(documentListeners, type, callback); },
+    querySelectorAll() { return []; },
+    createElement() { return { set textContent(value) { this._text = value; }, get innerHTML() { return this._text || ""; } }; }
+  };
   const context = { Storage: MemoryStorage, localStorage, window, document, location: { pathname: "/progress.html" }, console, Date, Math, JSON, Map, Object, Array, String, Number, Set, RegExp, Error };
   vm.runInNewContext(source, context, { filename: "storage.js" });
+  localStorage.__pendingTimerCount = () => timers.size;
+  localStorage.__flushTimers = () => {
+    while (timers.size) {
+      const pending = [...timers.values()];
+      timers.clear();
+      pending.forEach(timer => timer.callback());
+    }
+  };
+  localStorage.__fireWindowEvent = type => (windowListeners.get(type) || []).forEach(callback => callback({ type }));
+  localStorage.__fireVisibilityChange = hidden => {
+    document.hidden = Boolean(hidden);
+    document.visibilityState = hidden ? "hidden" : "visible";
+    (documentListeners.get("visibilitychange") || []).forEach(callback => callback({ type: "visibilitychange" }));
+  };
   return localStorage;
 }
 
@@ -85,4 +118,58 @@ test("explicit removal remains intentional and is not undone by backup restorati
   assert.equal(Object.hasOwn(backup.data, "progressData"), false);
   const reloaded = loadStorage({ gcoAutoBackup_v1: JSON.stringify(backup) });
   assert.equal(reloaded.getItem("progressData"), null);
+});
+
+
+test("rapid protected writes are coalesced into one recovery snapshot", () => {
+  const storage = loadStorage({ progressData: JSON.stringify([{ papers: 1 }]) });
+  const initialBackup = storage.getItem("gcoAutoBackup_v1");
+  storage.setItem("progressData", JSON.stringify([{ papers: 2 }]));
+  storage.setItem("gcoStudyPlanner_v1", JSON.stringify({ subjects: [], sessions: [{ id: "session-1", status: "planned" }] }));
+
+  assert.equal(storage.__pendingTimerCount(), 1);
+  assert.equal(storage.getItem("gcoAutoBackup_v1"), initialBackup);
+  storage.__flushTimers();
+
+  const backup = JSON.parse(storage.getItem("gcoAutoBackup_v1"));
+  assert.equal(backup.data.progressData, JSON.stringify([{ papers: 2 }]));
+  assert.equal(JSON.parse(backup.data.gcoStudyPlanner_v1).sessions[0].id, "session-1");
+  assert.equal(storage.__pendingTimerCount(), 0);
+});
+
+test("pagehide and background visibility synchronously flush pending recovery snapshots", () => {
+  const storage = loadStorage({ progressData: JSON.stringify([{ papers: 1 }]) });
+  storage.setItem("progressData", JSON.stringify([{ papers: 2 }]));
+  storage.__fireWindowEvent("pagehide");
+  assert.equal(storage.__pendingTimerCount(), 0);
+  assert.equal(JSON.parse(storage.getItem("gcoAutoBackup_v1")).data.progressData, JSON.stringify([{ papers: 2 }]));
+
+  storage.setItem("progressData", JSON.stringify([{ papers: 3 }]));
+  storage.__fireVisibilityChange(true);
+  assert.equal(storage.__pendingTimerCount(), 0);
+  assert.equal(JSON.parse(storage.getItem("gcoAutoBackup_v1")).data.progressData, JSON.stringify([{ papers: 3 }]));
+});
+
+test("intentional deletion cancels a pending snapshot and is preserved immediately", () => {
+  const storage = loadStorage({ progressData: JSON.stringify([{ papers: 1 }]) });
+  storage.setItem("progressData", JSON.stringify([{ papers: 2 }]));
+  assert.equal(storage.__pendingTimerCount(), 1);
+  storage.removeItem("progressData");
+  assert.equal(storage.__pendingTimerCount(), 0);
+  const backup = JSON.parse(storage.getItem("gcoAutoBackup_v1"));
+  assert.equal(Object.hasOwn(backup.data, "progressData"), false);
+  storage.__flushTimers();
+  assert.equal(Object.hasOwn(JSON.parse(storage.getItem("gcoAutoBackup_v1")).data, "progressData"), false);
+});
+
+
+test("clear flushes pending changes before restoring the protected recovery snapshot", () => {
+  const storage = loadStorage({ progressData: JSON.stringify([{ papers: 1 }]) });
+  storage.setItem("progressData", JSON.stringify([{ papers: 4 }]));
+  assert.equal(storage.__pendingTimerCount(), 1);
+  storage.clear();
+
+  assert.equal(storage.__pendingTimerCount(), 0);
+  assert.equal(storage.getItem("progressData"), JSON.stringify([{ papers: 4 }]));
+  assert.equal(JSON.parse(storage.getItem("gcoAutoBackup_v1")).data.progressData, JSON.stringify([{ papers: 4 }]));
 });

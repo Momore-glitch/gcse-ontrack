@@ -854,8 +854,9 @@
     }
     removeProgressExports();
     if (window.MutationObserver) {
+      const progressRoot = $(".container") || document.body;
       const exportObserver = new MutationObserver(removeProgressExports);
-      exportObserver.observe(document.documentElement, { childList: true, subtree: true });
+      exportObserver.observe(progressRoot, { childList: true, subtree: true });
     }
 
     // The activity dashboard is injected by the existing timer module. Wait

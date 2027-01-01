@@ -933,7 +933,7 @@
 
     const durationLabel = createElement("label", "", "Duration (minutes)");
     const durationSelect = createElement("select");
-    [15, 20, 25, 30, 40, 45, 50, 60, 75, 90, 120].forEach(value => {
+    [5, 10, 15, 20, 25, 30, 40, 45, 50, 60, 75, 90, 120].forEach(value => {
       const option = createElement("option", "", `${value} minutes`);
       option.value = String(value);
       durationSelect.appendChild(option);

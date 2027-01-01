@@ -118,6 +118,7 @@
     const target = doc.querySelector("main") || doc.querySelector("#gcoHomeDashboard") || doc.querySelector(".pageHeader") || doc.querySelector(".container");
     if (!target) return;
     if (!target.id) target.id = "gco-main-content";
+    if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
     const skip = doc.createElement("a");
     skip.id = "gcoSkipLink";
     skip.className = "gco-skip-link";
@@ -232,9 +233,9 @@
   function installEvidencePlanningLinks(root) {
     const doc = root.document;
     if (!doc.getElementById("quickActions")) return;
-    const enhance = () => {
-      doc.querySelectorAll(".gco-evidence-card").forEach(card => {
-        if (card.dataset.gcoPlanReview === "true") return;
+    const enhance = (cards = doc.querySelectorAll(".gco-evidence-card")) => {
+      cards.forEach(card => {
+        if (!card || card.dataset.gcoPlanReview === "true") return;
         const title = card.querySelector(".gco-evidence-card-top > div");
         const text = title ? title.textContent : "";
         const split = text.indexOf(" · ");
@@ -251,9 +252,32 @@
         card.dataset.gcoPlanReview = "true";
       });
     };
-    enhance();
-    const observer = new MutationObserver(enhance);
-    observer.observe(doc.body, { childList: true, subtree: true });
+    const attach = () => {
+      const list = doc.getElementById("gcoEvidenceList");
+      if (!list) return false;
+      enhance();
+      if (!list.dataset.gcoPlanReviewObserver && root.MutationObserver) {
+        const observer = new root.MutationObserver(records => {
+          const added = new Set();
+          records.forEach(record => record.addedNodes.forEach(node => {
+            if (node.nodeType !== 1) return;
+            if (node.matches?.(".gco-evidence-card")) added.add(node);
+            node.querySelectorAll?.(".gco-evidence-card").forEach(card => added.add(card));
+          }));
+          if (added.size) enhance([...added]);
+        });
+        observer.observe(list, { childList: true });
+        list.dataset.gcoPlanReviewObserver = "true";
+      }
+      return true;
+    };
+    if (!attach() && root.MutationObserver) {
+      const waitRoot = doc.querySelector(".container") || doc.body;
+      const observer = new root.MutationObserver(() => {
+        if (attach()) observer.disconnect();
+      });
+      observer.observe(waitRoot, { childList: true, subtree: true });
+    }
   }
 
   function installResourceEntryAssist(root) {
