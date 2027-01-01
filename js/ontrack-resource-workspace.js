@@ -91,11 +91,11 @@
   }
   function legacyOwn(session, model) { const hub = model.topicLearningHub_v1 || {}, own = hub.own || {}; const key = session.id ? "id:" + session.id : text(session.subject, 80).toLowerCase() + "::" + text(session.topic, 140).toLowerCase(); const alt = text(session.subject, 80).toLowerCase() + "::" + text(session.topic, 140).toLowerCase(); return [...(Array.isArray(own[key]) ? own[key] : []), ...(key !== alt && Array.isArray(own[alt]) ? own[alt] : [])]; }
   function detach(item, topic) { const all = getResources(), stored = all.find(x => x && x.id === item.id); if (!stored) return; stored.tag = tags(stored).filter(x => x.toLowerCase() !== topic.toLowerCase()).join("; ").slice(0, 100); setResources(all); }
-  function renderCard(card, session, model) {
+  function renderCard(card, session, model, resourceRows = getResources()) {
     if (!session || !session.subject || !session.topic || card.classList.contains("kind-break")) return;
     const p = prefs(model), key = sessionKey(session), override = p.overrides[key], attached = override === "show" || (override !== "hide" && p.auto);
     const recommended = card.querySelectorAll(".session-resources"); recommended.forEach(x => { x.style.display = attached ? "" : "none"; });
-    const rows = getResources().filter(x => x && !x.deleted && !x.archived && subjectMatch(x, session) && topicMatch(x, session));
+    const rows = resourceRows.filter(x => x && !x.deleted && !x.archived && subjectMatch(x, session) && topicMatch(x, session));
     const legacy = legacyOwn(session, model);
     const signature = [key, attached, rows.map(x => x.id + ":" + (x.tag || "")).join(","), legacy.map(x => x && x.url).join(",")].join("|");
     const old = card.querySelector(".gco-session-library");
@@ -117,10 +117,11 @@
   function updatePanels() {
     const host = $("#weeklySchedule"); if (!host) return;
     const model = readModel();
+    const resourceRows = getResources();
     if (!$("#gcoResourceSettings")) insertSettings();
     $$(".timetable-session-card", host).forEach(card => {
       const session = sessionFrom(card, model);
-      if (session) renderCard(card, session, model);
+      if (session) renderCard(card, session, model, resourceRows);
     });
   }
   function intercept(event) { const a = event.target.closest("a[href]"); if (!a) return; if (!(a.closest(".session-resources") || a.closest("#resourceGrid") || a.closest(".resource-card"))) return; const url = safeUrl(a.href); if (!url || new URL(url).origin === location.origin) return; event.preventDefault(); openResource(url, a.textContent.trim() || "Third-party resource"); }
@@ -139,7 +140,7 @@
   }
   function install() {
     document.addEventListener("click", intercept, true); updatePanels(); const host = $("#weeklySchedule");
-    if (host && !observer) { observer = new MutationObserver(() => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; updatePanels(); }); }); observer.observe(host, { childList: true, subtree: true }); }
+    if (host && !observer) { observer = new MutationObserver(() => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; updatePanels(); }); }); observer.observe(host, { childList: true }); }
   }
   document.addEventListener("DOMContentLoaded", install, { once: true }); if (document.readyState !== "loading") install();
 })();

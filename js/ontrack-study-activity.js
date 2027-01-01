@@ -323,8 +323,9 @@
       const data = readProgress();
       if (!model || !data) return;
       const byId = new Map(data.studyActivity.entries.map(entry => [entry.sessionId, entry]));
+      const sessionsById = new Map(model.sessions.map(item => [String(item?.id || ""), item]));
       host.querySelectorAll(".timetable-session-card[data-session-id]").forEach(card => {
-        const session = model.sessions.find(item => String(item.id) === String(card.dataset.sessionId));
+        const session = sessionsById.get(String(card.dataset.sessionId));
         if (!session) return;
         let entry = byId.get(String(session.id));
         if (initialPageLoad && entry?.state === "active") {
@@ -350,7 +351,7 @@
     renderAll(true);
     if (!host.dataset.gcoStudyActivityObserver && window.MutationObserver) {
       const observer = new MutationObserver(() => renderAll());
-      observer.observe(host, { childList: true, subtree: true });
+      observer.observe(host, { childList: true });
       host.dataset.gcoStudyActivityObserver = "true";
     }
     document.addEventListener("visibilitychange", () => { if (document.hidden) pauseActive("page hidden"); });

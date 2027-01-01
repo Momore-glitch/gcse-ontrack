@@ -597,7 +597,7 @@
     }
 
     const observer = new MutationObserver(() => enhanceTimetable());
-    observer.observe(host, { childList: true, subtree: true });
+    observer.observe(host, { childList: true });
     host.dataset.topicGuideObserver = "true";
     enhanceTimetable();
   }

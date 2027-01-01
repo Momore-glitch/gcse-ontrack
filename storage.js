@@ -13,7 +13,9 @@
     "gcoRevisionMission_v1", "gcoPremiumEvidence_v1", "premiumStudySessions", "premiumErrorBank"
   ];
   const MAX_BACKUP_CHARS = 1800000;
+  const SNAPSHOT_DEBOUNCE_MS = 200;
   let backupBusy = false;
+  let snapshotTimer = null;
   const nativeSetItem = Storage.prototype.setItem;
   const nativeGetItem = Storage.prototype.getItem;
   const nativeRemoveItem = Storage.prototype.removeItem;
@@ -74,6 +76,30 @@
     } finally {
       backupBusy = false;
     }
+  }
+
+  function clearPendingSnapshot() {
+    if (snapshotTimer === null) return;
+    if (typeof window.clearTimeout === "function") window.clearTimeout(snapshotTimer);
+    snapshotTimer = null;
+  }
+
+  function flushPendingSnapshot() {
+    if (snapshotTimer === null) return;
+    clearPendingSnapshot();
+    snapshotAppData();
+  }
+
+  function scheduleSnapshot() {
+    if (snapshotTimer !== null) return;
+    if (typeof window.setTimeout !== "function") {
+      snapshotAppData();
+      return;
+    }
+    snapshotTimer = window.setTimeout(() => {
+      snapshotTimer = null;
+      snapshotAppData();
+    }, SNAPSHOT_DEBOUNCE_MS);
   }
 
   function snapshotAppData() {
@@ -206,22 +232,36 @@
         if (isAppStorage && safeKey === "gcoStudyPlanner_v1") storedValue = stampSessionStatusChanges(value);
         if (isAppStorage && safeKey === "gcoLearningEvidence_v1") storedValue = mergeLearningEvidenceHistory(storedValue);
         const result = nativeSetItem.call(this, key, storedValue);
-        if (isAppStorage && APP_DATA_KEYS.includes(safeKey) && !backupBusy) snapshotAppData();
+        if (isAppStorage && APP_DATA_KEYS.includes(safeKey) && !backupBusy) scheduleSnapshot();
         return result;
       };
       Storage.prototype.removeItem = function (key) {
+        const isAppStorage = this === localStorage;
+        const safeKey = String(key);
         const result = nativeRemoveItem.call(this, key);
-        if (this === localStorage && APP_DATA_KEYS.includes(String(key)) && !backupBusy) snapshotAppData();
+        if (isAppStorage && APP_DATA_KEYS.includes(safeKey) && !backupBusy) {
+          clearPendingSnapshot();
+          snapshotAppData();
+        }
         return result;
       };
       Storage.prototype.clear = function () {
         if (this !== localStorage) return nativeClear.call(this);
+        flushPendingSnapshot();
         const backup = nativeGetItem.call(localStorage, BACKUP_KEY);
         nativeClear.call(this);
         if (backup !== null) nativeSetItem.call(this, BACKUP_KEY, backup);
         restoreMissingAppData();
         snapshotAppData();
       };
+      if (typeof window.addEventListener === "function") {
+        window.addEventListener("pagehide", flushPendingSnapshot);
+      }
+      if (typeof document.addEventListener === "function") {
+        document.addEventListener("visibilitychange", () => {
+          if (document.hidden || document.visibilityState === "hidden") flushPendingSnapshot();
+        });
+      }
       Object.defineProperty(Storage.prototype, "__gcoDataProtectionInstalled", { value: true, configurable: false });
     } catch (error) {
       console.warn("GCSE ONTRACK: automatic data protection could not be installed.", error);
