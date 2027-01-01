@@ -1012,24 +1012,8 @@
     if (schedule && !schedule.dataset.phase3Observer) {
       const observer = new MutationObserver(() => {
         enhanceTimetableCards();
-        schedule.querySelectorAll(".move-session-form").forEach(form => {
-          const selects = form.querySelectorAll("select");
-          const durationSelect = selects[1];
-          if (!durationSelect) return;
-          [5, 10].forEach(value => {
-            if (![...durationSelect.options].some(option => Number(option.value) === value)) {
-              const option = document.createElement("option");
-              option.value = String(value);
-              option.textContent = `${value} minutes`;
-              durationSelect.insertBefore(option, durationSelect.firstChild);
-            }
-          });
-          const text = form.closest(".timetable-session-card")?.querySelector(".session-duration")?.textContent || "";
-          const match = text.match(/^(\d+) minutes/);
-          if (match && [5, 10].includes(Number(match[1]))) durationSelect.value = match[1];
-        });
       });
-      observer.observe(schedule, { childList: true, subtree: true });
+      observer.observe(schedule, { childList: true });
       schedule.dataset.phase3Observer = "true";
       enhanceTimetableCards();
     }

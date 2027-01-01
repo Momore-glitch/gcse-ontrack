@@ -207,6 +207,8 @@
         dayStrip.appendChild(item);
       });
       const visibleDates = view === "day" ? [parseISO(localISO(activeDate)) || dates[0]] : dates;
+      const model = loadModel();
+      const allSessions = model?.sessions || [];
       const timeRail = el("div", "gco-calendar-time-rail");
       timeRail.style.height = `${44 + MINUTES_VISIBLE}px`;
       timeRail.appendChild(el("div", "gco-calendar-time-spacer"));
@@ -230,7 +232,7 @@
           line.style.top = `${hour * 60 * PIXELS_PER_MINUTE}px`;
           timeline.appendChild(line);
         }
-        const sessions = sessionsForDate(loadModel()?.sessions || [], date);
+        const sessions = sessionsForDate(allSessions, date);
         sessions.forEach(session => {
           const start = Number(session.startMinutes) || 0;
           const finish = start + (Number(session.durationMinutes) || 25);
@@ -240,7 +242,7 @@
         column.append(heading, timeline);
         grid.appendChild(column);
       });
-      const hasItems = visibleDates.some(date => sessionsForDate(loadModel()?.sessions || [], date).length > 0);
+      const hasItems = visibleDates.some(date => sessionsForDate(allSessions, date).length > 0);
       if (!hasItems) {
         const empty = el("div", "gco-calendar-empty");
         empty.append(el("strong", "", "No study sessions in this view"), el("p", "", "Use the Planner to choose a subject, topic and study time. Your calendar will update automatically."));

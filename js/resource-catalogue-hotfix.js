@@ -259,7 +259,7 @@
     const host = $("#" + HOST_ID);
     if (!host || host.dataset.gcoResourceCatalogueHotfixInstalled === "true") return;
     const observer = new MutationObserver(() => enhanceAll());
-    observer.observe(host, { childList: true, subtree: true });
+    observer.observe(host, { childList: true });
     host.dataset.gcoResourceCatalogueHotfixInstalled = "true";
     enhanceAll();
   }
